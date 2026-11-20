@@ -27,7 +27,7 @@
       </init-param>
       <init-param>
          <param-name>allowedOrigins</param-name>
-         <param-value></param-value>
+         <param-value>http://localhost:8100,http://localhost:4200</param-value>
       </init-param>
    </filter>
    <filter-mapping>
