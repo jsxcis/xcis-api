@@ -1,0 +1,7 @@
+# Compiled output (rebuilt on the Pi with WEB-INF/makefile)
+WEB-INF/classes/
+# Compiled CGI binaries
+WEB-INF/cgi-bin/*.cgi
+WEB-INF/tcgi/tester
+node_modules/
+*.log

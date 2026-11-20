@@ -1,0 +1,52 @@
+sudo javac  -classpath /opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/apache-xml-xerces.jar -d classes src/xcispkg/JDBCUtil.java
+
+sudo javac  -classpath /opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar -d classes src/xcispkg/Users.java
+sudo javac  -classpath /opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar -d classes src/xcispkg/Login.java
+
+sudo javac  -classpath /opt/tomcat/lib/servlet-api.jar -d classes src/xcispkg/BoreSwitch.java
+sudo javac  -classpath /opt/tomcat/lib/servlet-api.jar -d classes src/xcispkg/DeviceWriter.java
+
+sudo javac  -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/apache-xml-xerces.jar:/opt/tomcat/lib/json-20190722.jar -d classes src/xcispkg/API.java
+
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar  -d classes src/xcispkg/XcisAPIServlet.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisLoginServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisLogoutServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisTankServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisBoreServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisTroughServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisFenceServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWeatherStnServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWeatherStnDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWeatherStnDailyHistoryServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisBoreOnServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisBoreOffServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisDeviceServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisRainGaugeServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisFlowMeterServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWindSensorServletRest.java
+
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisRainGaugeDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisRainGaugeDailyHistoryServletRest.java
+
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisTankDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisTankDailyHistoryServletRest.java
+
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisTroughDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisTroughDailyHistoryServletRest.java
+
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisFenceDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisFenceDailyHistoryServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWindSensorDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWindSensorDailyHistoryServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisBoreControllerDailyHistoryServletRest.java
+
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisFlowMeterDetailServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisFlowMeterDailyHistoryServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisWriteDeviceConfigRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisActivateDeviceConfigRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisDeactivateDeviceConfigRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisSysConfigServletRest.java
+sudo javac -classpath /opt/tomcat/webapps/xcis-api/WEB-INF/classes:/opt/tomcat/lib/servlet-api.jar:/opt/tomcat/webapps/xcis-api/WEB-INF/lib/commons-io-2.6/commons-io-2.6.jar:/opt/tomcat/lib/json-20190722.jar  -d classes src/xcispkg/XcisUserServletRest.java
+
+sudo /opt/tomcat/bin/shutdown.sh
+sudo /opt/tomcat/bin/startup.sh

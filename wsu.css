@@ -1,0 +1,208 @@
+.mybody{ 
+    background-color: #FFFFFF;
+    color: #000000;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+}
+
+a {
+    color: #202ECC;
+}
+a:hover {
+    color: #FFFFFF;
+}
+.chart-container {
+  position: relative;
+  margin: auto;
+  height: 100px;
+  width: 200px;
+}
+.v1 {
+    border-left: 2px solid white;
+    height:500px;
+}
+    .buttonStyleMobile{
+    height:40px;
+    width:80px;
+    border-radius: 5px;
+    background-color:#003399;
+    color:white;
+    }
+   .buttonStyleMobile2{
+    height:40px;
+    width:80px;
+    border-radius: 5px;
+    background-color:red;
+    color:white;
+    }
+    .buttonStyle{
+    height:25px;
+    width:100px;
+    border-radius: 5px;
+    background-color:#004BE0;
+    color:white;
+    }
+    .buttonStyle:hover {background-color: #002C85}
+    .buttonStyleWide{
+    height:25px;
+    width:130px;
+    border-radius: 5px;
+    background-color:#004BE0;
+    color:white;
+    }
+    .buttonStyleWide:hover {background-color: #002C85}
+    .buttonStyleDisabled{
+    height:25px;
+    width:100px;
+    border-radius: 5px;
+    background-color:#A9A9A9;
+    color:white;
+    }
+   .buttonStyle2{
+    height:25px;
+    width:100px;
+    border-radius: 5px;
+    background-color:red;
+    color:white;
+    }
+    .buttonStyle3{
+    height:25px;
+    width:200px;
+    border-radius: 5px;
+    background-color:#003399;
+    color:white;
+    }
+    .buttonStyle4{
+    height:25px;
+    width:50px;
+    border-radius: 5px;
+    background-color:red;
+    color:white;
+    }
+    .buttonStyle4:hover {background-color: #8F0000}
+    .buttonStyle5{
+    height:25px;
+    width:50px;
+    border-radius: 5px;
+    background-color:green;
+    color:white;
+    }
+    .buttonStyle5:hover {background-color: #333300}
+    .iframe {
+    margin-top: 20px;
+    margin-bottom: 20px;
+    height:520px;
+    width:360px;
+    border-right-color: white;
+    border-bottom-color: white;
+    }
+    .statusBox{
+    border: 2px solid #aeaeae;
+    background-color: #000000;
+    width: 412px;
+    height: 330px;
+    position: fixed;
+    top: 10px;
+    left: 3px;
+    }
+    .formBox{
+    border: 2px solid #aeaeae;
+    background-color: #ffffff;
+    width: 430px;
+    height: 350px;
+    position: fixed;
+    top: 10px;
+    left: 3px;
+    }
+    .formBoxSmall{
+    border: 2px solid #aeaeae;
+    background-color: #ffffff;
+    width: 430px;
+    height: 200px;
+    position: fixed;
+    top: 10px;
+    left: 3px;
+    }
+    #wrapper { width: 280px; height: 390px; padding: 0; overflow: hidden; }
+    #scaled-frame-tank { width: 400px; height: 490px; border: 0px; }
+    #scaled-frame-tank {
+    zoom: 0.80;
+    -moz-transform: scale(0.80);
+    -moz-transform-origin: 0 0;
+    -o-transform: scale(0.80);
+    -o-transform-origin: 0 0;
+    -webkit-transform: scale(0.80);
+    -webkit-transform-origin: 0 0;
+    }
+    @media screen and (-webkit-min-device-pixel-ratio:0) {
+    #scaled-frame-tank  { zoom: 1;  }
+    #scaled-frame-bore { width: 400px; height: 600px; border: 0px; }
+    #scaled-frame-bore {
+    zoom: 0.80;
+    -moz-transform: scale(0.65);
+    -moz-transform-origin: 0 0;
+    -o-transform: scale(0.65);
+    -o-transform-origin: 0 0;
+    -webkit-transform: scale(0.65);
+    -webkit-transform-origin: 0 0;
+    }
+    #scaled-frame-bore  { zoom: 1;  }
+    .myTable
+    {
+       border:1px solid black;
+       border-collapse:collapse;
+	
+    }
+    .myTable th
+    {
+             padding:2px;
+             background-color:Navy;
+             color:white;
+             width:80px;
+             border:1px solid white;
+     }
+     .myTable td
+     {
+             text-align:center; 
+             padding:5px;
+             color:white;
+             border:1px solid white;
+     }
+     button:disabled {background-color: grey}
+    .buttonBoreStart {
+    height:30px;
+    width:120px;
+    font-size: 18px;
+    text-align: center;
+    cursor: pointer;
+    outline: none;
+    color: #fff;
+    background-color: #4CAF50;
+    border: none;
+    box-shadow: 0 2px #999;
+    }
+.buttonBoreStart:hover {background-color: #3e8e41}
+
+.buttonBoreStart:active {
+    background-color: #3e8e41;
+    box-shadow: 0 5px #666;
+    transform: translateY(4px);
+}
+.buttonBoreStop {
+    height:30px;
+    width:120px;
+    font-size: 18px;
+    text-align: center;
+    cursor: pointer;
+    outline: none;
+    color: #fff;
+    background-color: red;
+    border: none;
+    box-shadow: 0 2px #999;
+}
+.buttonBoreStop:hover {background-color: darkred}
+.buttonBoreStop:active {
+    background-color: darkred;
+    box-shadow: 0 5px #666;
+    transform: translateY(4px);
+}

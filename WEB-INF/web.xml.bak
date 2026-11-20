@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<web-app version="3.0"
+  xmlns="http://java.sun.com/xml/ns/javaee"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/web-app_3_0.xsd">
+ 
+  <!-- To save as <CATALINA_HOME>\webapps\xcis-api\WEB-INF\web.xml -->
+
+    <servlet>
+    	<servlet-name>cgi</servlet-name>
+    <servlet-class>org.apache.catalina.servlets.CGIServlet</servlet-class>
+    <init-param>
+        <param-name>cgiPathPrefix</param-name>
+        <param-value>/WEB-INF/cgi</param-value>
+    </init-param>
+    </servlet>
+
+    <servlet-mapping>
+       <servlet-name>cgi</servlet-name>
+       <url-pattern>/cgi-bin/*</url-pattern>
+    </servlet-mapping>
+
+   <servlet-mapping>
+      <servlet-name>XcisLoginServletRest</servlet-name>
+      <url-pattern>/xcisloginrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisLoginServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisLoginServletRest</servlet-class>
+   </servlet>
+
+    <servlet-mapping>
+      <servlet-name>XcisLogoutServletRest</servlet-name>
+      <url-pattern>/xcislogoutrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisLogoutServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisLogoutServletRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisTankServletRest</servlet-name>
+      <url-pattern>/xcistankrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisTankServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisTankServletRest</servlet-class>
+   </servlet>
+
+  <!-- Bore Controller -->
+
+  <servlet-mapping>
+      <servlet-name>XcisBoreServletRest</servlet-name>
+      <url-pattern>/xcisborerest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisBoreServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisBoreServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisBoreControllerDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcisborecontrollerdailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisBoreControllerDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisBoreControllerDailyHistoryServletRest</servlet-class>
+   </servlet>
+   
+   <servlet-mapping>
+      <servlet-name>XcisTroughServletRest</servlet-name>
+      <url-pattern>/xcistroughrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisTroughServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisTroughServletRest</servlet-class>
+   </servlet>
+   
+   <servlet-mapping>
+      <servlet-name>XcisFenceServletRest</servlet-name>
+      <url-pattern>/xcisfencerest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisFenceServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisFenceServletRest</servlet-class>
+   </servlet>
+   
+  <!-- Weather Sensor -->
+
+   <servlet-mapping>
+      <servlet-name>XcisWeatherStnDetailServletRest</servlet-name>
+      <url-pattern>/xcisweatherstndetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisWeatherStnDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisWeatherStnDetailServletRest</servlet-class>
+   </servlet>
+  
+   <servlet-mapping>
+      <servlet-name>XcisWeatherStnServletRest</servlet-name>
+      <url-pattern>/xcisweatherstnrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisWeatherStnServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisWeatherStnServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisWeatherStnDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcisweatherstndailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisWeatherStnDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisWeatherStnDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+  <!-- Bore Sensor -->
+
+   <servlet-mapping>
+      <servlet-name>XcisBoreOnServletRest</servlet-name>
+      <url-pattern>/xcisboreonrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisBoreOnServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisBoreOnServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisBoreOffServletRest</servlet-name>
+      <url-pattern>/xcisboreoffrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisBoreOffServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisBoreOffServletRest</servlet-class>
+   </servlet>
+   
+   <servlet-mapping>
+      <servlet-name>XcisDeviceServletRest</servlet-name>
+      <url-pattern>/xcisdevicerest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisDeviceServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisDeviceServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisRainGaugeServletRest</servlet-name>
+      <url-pattern>/xcisraingaugerest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisRainGaugeServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisRainGaugeServletRest</servlet-class>
+   </servlet>
+   
+   <servlet-mapping>
+      <servlet-name>XcisRainGaugeDetailServletRest</servlet-name>
+      <url-pattern>/xcisraingaugedetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisRainGaugeDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisRainGaugeDetailServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisRainGaugeDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcisraingaugedailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisRainGaugeDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisRainGaugeDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisTankDetailServletRest</servlet-name>
+      <url-pattern>/xcistankdetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisTankDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisTankDetailServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisTankDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcistankdailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisTankDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisTankDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisTroughDetailServletRest</servlet-name>
+      <url-pattern>/xcistroughdetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisTroughDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisTroughDetailServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisTroughDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcistroughdailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisTroughDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisTroughDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisFenceDetailServletRest</servlet-name>
+      <url-pattern>/xcisfencedetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisFenceDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisFenceDetailServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisFenceDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcisfencedailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisFenceDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisFenceDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+    <servlet-mapping>
+      <servlet-name>XcisFlowMeterDetailServletRest</servlet-name>
+      <url-pattern>/xcisflowmeterdetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisFlowMeterDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisFlowMeterDetailServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisFlowMeterDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xcisflowmeterdailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisFlowMeterDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisFlowMeterDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisFlowMeterServletRest</servlet-name>
+      <url-pattern>/xcisflowmeterrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisFlowMeterServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisFlowMeterServletRest</servlet-class>
+   </servlet>
+	
+  <!-- WindSensor -->
+
+   <servlet-mapping>
+      <servlet-name>XcisWindSensorServletRest</servlet-name>
+      <url-pattern>/xciswindsensorrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisWindSensorServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisWindSensorServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisWindSensorDetailServletRest</servlet-name>
+      <url-pattern>/xciswindsensordetailrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisWindSensorDetailServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisWindSensorDetailServletRest</servlet-class>
+   </servlet>
+   
+   <servlet-mapping>
+      <servlet-name>XcisWindSensorDailyHistoryServletRest</servlet-name>
+      <url-pattern>/xciswindsensordailyhistoryrest</url-pattern>
+   </servlet-mapping>
+
+   <servlet>
+      <servlet-name>XcisWindSensorDailyHistoryServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisWindSensorDailyHistoryServletRest</servlet-class>
+   </servlet>
+
+  <!-- WriteDevice -->
+
+   <servlet-mapping>
+      <servlet-name>XcisWriteDeviceConfigRest</servlet-name>
+      <url-pattern>/xciswritedeviceconfigrest</url-pattern>
+   </servlet-mapping>
+   <servlet>
+      <servlet-name>XcisWriteDeviceConfigRest</servlet-name>
+      <servlet-class>xcispkg.XcisWriteDeviceConfigRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisActivateDeviceConfigRest</servlet-name>
+      <url-pattern>/xcisactivatedeviceconfigrest</url-pattern>
+   </servlet-mapping>
+   <servlet>
+      <servlet-name>XcisActivateDeviceConfigRest</servlet-name>
+      <servlet-class>xcispkg.XcisActivateDeviceConfigRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisDeactivateDeviceConfigRest</servlet-name>
+      <url-pattern>/xcisdeactivatedeviceconfigrest</url-pattern>
+   </servlet-mapping>
+   <servlet>
+      <servlet-name>XcisDeactivateDeviceConfigRest</servlet-name>
+      <servlet-class>xcispkg.XcisDeactivateDeviceConfigRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisSysConfigServletRest</servlet-name>
+      <url-pattern>/xcissysconfigrest</url-pattern>
+   </servlet-mapping>
+   <servlet>
+      <servlet-name>XcisSysConfigServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisSysConfigServletRest</servlet-class>
+   </servlet>
+
+   <servlet-mapping>
+      <servlet-name>XcisUserServletRest</servlet-name>
+      <url-pattern>/xcisuserdatarest</url-pattern>
+   </servlet-mapping>
+   <servlet>
+      <servlet-name>XcisUserServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisUserServletRest</servlet-class>
+   </servlet>
+   <resource-ref>
+	<description>XCIS Database</description>
+	<res-ref-name>jdbc/XCIS_CENTRAL</res-ref-name>
+	<res-type>javax.sql.DataSource</res-type>
+	<res-auth>Container</res-auth>
+   </resource-ref>
+</web-app>
