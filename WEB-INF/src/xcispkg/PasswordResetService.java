@@ -30,9 +30,9 @@ public class PasswordResetService
         API api = new API();
        	
         String rawToken = generateRawToken();
-        System.out.println("Generated raw token: " + rawToken);
+        // (removed: logged the reset token)
         String tokenHash = sha256Hex(rawToken);
-        System.out.println("Generated token hash: " + tokenHash);
+        // (removed: logged the reset token hash)
 
         PasswordResetToken token = new PasswordResetToken();
         token.setUserId(userID);
@@ -56,7 +56,7 @@ public class PasswordResetService
         }
     }
     public boolean resetPassword(String rawToken, String newPassword) {
-        System.out.println("Resetting password for token: " + rawToken);
+        System.out.println("Resetting password via reset token");
         API api = new API();
         PasswordResetToken token = api.getPasswordResetTokenByHash(sha256Hex(rawToken));
         if (token == null || token.isUsed() || Instant.now().isAfter(token.getExpiresAt())) {

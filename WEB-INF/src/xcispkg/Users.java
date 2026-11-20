@@ -33,14 +33,10 @@ public class Users
 	}
 	public Users()
 	{
-		loginUser = "xcisdb";
-		loginPassword = "xcisdb1967";
-		loginUrl = "jdbc:mysql://localhost:3306/XCIS_CENTRAL?useSSL=false";
 		try
 		{
-			Class.forName("com.mysql.jdbc.Driver");
                 	//System.out.println("Connecting to database...");
-			dbcon = DriverManager.getConnection(loginUrl,loginUser,loginPassword);
+			dbcon = Db.connect();
 		}
 		catch(Exception e)
         	{
@@ -113,10 +109,20 @@ public class Users
 			stmt = dbcon.createStatement();
                         String sql;
                         sql = "INSERT INTO user (userName, userID,password,role, email,mobile, updates, alarms, events) VALUES (";
-			sql += "\"" + userName + "\",\"" + userID + "\",\"" + password + "\",\"" + role +  "\",\"" + email + "\",\"" + mobile + "\",\"";
-			sql += updates + "\",\"" + alarms + "\",\"" + events + "\");";
+			sql += "?,?,?,?,?,?,\"";
+			sql += updates + "\",?,?);";
                         //System.out.println("query:" + sql);
-                        stmt.executeUpdate(sql);
+                        PreparedStatement ps74 = dbcon.prepareStatement(sql);
+                        stmt = ps74;
+                        ps74.setString(1, String.valueOf((Object) userName));
+                        ps74.setString(2, String.valueOf((Object) userID));
+                        ps74.setString(3, String.valueOf((Object) password));
+                        ps74.setString(4, String.valueOf((Object) role));
+                        ps74.setString(5, String.valueOf((Object) email));
+                        ps74.setString(6, String.valueOf((Object) mobile));
+                        ps74.setString(7, String.valueOf((Object) alarms));
+                        ps74.setString(8, String.valueOf((Object) events));
+                        ps74.executeUpdate();
                         stmt.close();
                         return true;
                 }
@@ -141,9 +147,12 @@ public class Users
                         stmt = dbcon.createStatement();
                         String sql;
                         sql = "delete from user where userID = ";
-                        sql += "\"" + userID + "\"";
+                        sql += "?";
                         //System.out.println("query:" + sql);
-                        stmt.executeUpdate(sql);
+                        PreparedStatement ps75 = dbcon.prepareStatement(sql);
+                        stmt = ps75;
+                        ps75.setString(1, String.valueOf((Object) userID));
+                        ps75.executeUpdate();
                         stmt.close();
                         return true;
                 }
@@ -167,9 +176,12 @@ public class Users
                 {
 			stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT userName, userID, password, role, email, mobile, updates,alarms,events from user where userID = " + "\"" + uID + "\"";
+                        sql = "SELECT userName, userID, password, role, email, mobile, updates,alarms,events from user where userID = " + "?";
                         //System.out.println("query:" + sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps76 = dbcon.prepareStatement(sql);
+                        stmt = ps76;
+                        ps76.setString(1, String.valueOf((Object) uID));
+                        ResultSet rs = ps76.executeQuery();
 			rs.next();
                         String userName = rs.getString("userName");
                         String userID = rs.getString("userID");
@@ -391,7 +403,7 @@ public class Users
                 {
 			stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT userName, userID, role, email, mobile, updates,alarms,events from user where userID = '" + userID +"'";
+                        sql = "SELECT userName, userID, role, email, mobile, updates,alarms,events from user where userID = ?";
                         System.out.println("query:" + sql);
 			String username ="";
 			String role="";
@@ -400,7 +412,10 @@ public class Users
 			String updates="";
 			String alarms="";
 			String events="";
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps77 = dbcon.prepareStatement(sql);
+                        stmt = ps77;
+                        ps77.setString(1, String.valueOf((Object) userID));
+                        ResultSet rs = ps77.executeQuery();
 			while(rs.next())
                         {
 				username = rs.getString("userName");
@@ -427,7 +442,7 @@ public class Users
 			userData.put("userData", userdetails);
 			
 			out.print(userData.toString());
-			System.out.println(userData.toString());
+			// (removed: logged the session token)
 			
 			rs.close();
                         stmt.close();

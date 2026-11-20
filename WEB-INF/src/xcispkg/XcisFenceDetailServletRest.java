@@ -35,7 +35,6 @@ public class XcisFenceDetailServletRest extends HttpServlet
         
 	api.getFenceAllDetailJSON(out,deviceID);
 	api.close();
-	response.setHeader("Access-Control-Allow-Origin", "*");
 	response.setContentType("application/json");
 	response.setContentType("text/html");
 	response.setStatus(200);

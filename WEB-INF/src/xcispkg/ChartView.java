@@ -31,9 +31,8 @@ public class ChartView
 		loginUrl = "jdbc:mysql://localhost:3306/XCIS_CENTRAL";
 		try
 		{
-			Class.forName("com.mysql.jdbc.Driver");
                 	//System.out.println("Connecting to database...");
-			dbcon = DriverManager.getConnection(loginUrl,loginUser,loginPassword);
+			dbcon = Db.connect();
 			getTanks();
 			getBores();
 			getTroughs();
@@ -1612,9 +1611,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT deviceID,averageLevel, levelDate from tank_hourly_history where deviceID = '" + tank + "' and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT deviceID,averageLevel, levelDate from tank_hourly_history where deviceID = ? and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps82 = dbcon.prepareStatement(sql);
+                        stmt = ps82;
+                        ps82.setString(1, String.valueOf((Object) tank));
+                        ResultSet rs = ps82.executeQuery();
                         while(rs.next())
                         {
                                 String averageLevel = rs.getString("averageLevel");
@@ -1648,9 +1650,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT deviceID,averageLevel, levelDate from trough_hourly_history where deviceID = '" + trough + "' and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT deviceID,averageLevel, levelDate from trough_hourly_history where deviceID = ? and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps83 = dbcon.prepareStatement(sql);
+                        stmt = ps83;
+                        ps83.setString(1, String.valueOf((Object) trough));
+                        ResultSet rs = ps83.executeQuery();
                         while(rs.next())
                         {
                                 String averageLevel = rs.getString("averageLevel");
@@ -1684,9 +1689,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT deviceID,boreCurrent, measureDate from bore_hourly_history where deviceID = '" + bore + "' and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT deviceID,boreCurrent, measureDate from bore_hourly_history where deviceID = ? and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps84 = dbcon.prepareStatement(sql);
+                        stmt = ps84;
+                        ps84.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps84.executeQuery();
                         while(rs.next())
                         {
                                 String boreCurrent = rs.getString("boreCurrent");
@@ -1720,9 +1728,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT deviceID,boreFlowRate, measureDate from bore_hourly_history where deviceID = '" + bore + "' and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT deviceID,boreFlowRate, measureDate from bore_hourly_history where deviceID = ? and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps85 = dbcon.prepareStatement(sql);
+                        stmt = ps85;
+                        ps85.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps85.executeQuery();
                         while(rs.next())
                         {
                                 String boreFlowRate = rs.getString("boreFlowRate");
@@ -1861,9 +1872,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT DATE_FORMAT(tank_hourly_history.levelDate,'%H:%i') as levelTime from tank_hourly_history where deviceID = '" + tank + "' and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT DATE_FORMAT(tank_hourly_history.levelDate,'%H:%i') as levelTime from tank_hourly_history where deviceID = ? and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
 			//System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps86 = dbcon.prepareStatement(sql);
+                        stmt = ps86;
+                        ps86.setString(1, String.valueOf((Object) tank));
+                        ResultSet rs = ps86.executeQuery();
                         while(rs.next())
                         {
                                 String levelTime = rs.getString("levelTime");
@@ -1894,9 +1908,12 @@ public class ChartView
 		{
 			stmt = dbcon.createStatement();
             String sql;
-            sql = "SELECT DATE_FORMAT(trough_hourly_history.levelDate,'%H:%i') as levelTime from trough_hourly_history where deviceID = '" + trough + "' and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+            sql = "SELECT DATE_FORMAT(trough_hourly_history.levelDate,'%H:%i') as levelTime from trough_hourly_history where deviceID = ? and levelDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
 			//System.out.println(sql);
-            ResultSet rs = stmt.executeQuery(sql);
+            PreparedStatement ps87 = dbcon.prepareStatement(sql);
+            stmt = ps87;
+            ps87.setString(1, String.valueOf((Object) trough));
+            ResultSet rs = ps87.executeQuery();
             while(rs.next())
             {
 				String levelTime = rs.getString("levelTime");
@@ -1927,9 +1944,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-			 sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,boreCurrent from bore_hourly_history where deviceID = '" + bore + "' and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+			 sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,boreCurrent from bore_hourly_history where deviceID = ? and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps88 = dbcon.prepareStatement(sql);
+                        stmt = ps88;
+                        ps88.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps88.executeQuery();
                         while(rs.next())
                         {
                                 String measureTime = rs.getString("measureTime");
@@ -1945,9 +1965,12 @@ public class ChartView
                         stmt.close();
                         return labels;
 			/*
-                        sql = "SELECT DATE_FORMAT(bore_run_log.recordDate,'%Y-%m-%d %H:%i:%S') as recordTime,boreState from bore_run_log where deviceID = '" + bore + "' and recordDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT DATE_FORMAT(bore_run_log.recordDate,'%Y-%m-%d %H:%i:%S') as recordTime,boreState from bore_run_log where deviceID = ? and recordDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps89 = dbcon.prepareStatement(sql);
+                        stmt = ps89;
+                        ps89.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps89.executeQuery();
                         while(rs.next())
                         {
                                 String recordTime = rs.getString("recordTime");
@@ -2028,9 +2051,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,boreFlowRate from bore_hourly_history where deviceID = '" + bore + "' and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,boreFlowRate from bore_hourly_history where deviceID = ? and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps90 = dbcon.prepareStatement(sql);
+                        stmt = ps90;
+                        ps90.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps90.executeQuery();
                         while(rs.next())
                         {
                                 String measureTime = rs.getString("measureTime");
@@ -2130,9 +2156,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,boreCurrent from bore_hourly_history where deviceID = '" + bore + "' and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,boreCurrent from bore_hourly_history where deviceID = ? and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps91 = dbcon.prepareStatement(sql);
+                        stmt = ps91;
+                        ps91.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps91.executeQuery();
                         while(rs.next())
                         {
                                 String measureTime = rs.getString("measureTime");
@@ -2164,9 +2193,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT DATE_FORMAT(bore_run_log.recordDate,'%Y-%m-%d %H:%i:%S') as recordTime,duration from bore_run_log where deviceID = '" + bore + "' and boreState = 'STOPPED' and  recordDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT DATE_FORMAT(bore_run_log.recordDate,'%Y-%m-%d %H:%i:%S') as recordTime,duration from bore_run_log where deviceID = ? and boreState = 'STOPPED' and  recordDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps92 = dbcon.prepareStatement(sql);
+                        stmt = ps92;
+                        ps92.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps92.executeQuery();
                         while(rs.next())
                         {
                                 String recordTime = rs.getString("recordTime");
@@ -2233,9 +2265,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%H:%i') as measureTime from bore_hourly_history where deviceID = '" + bore + "' and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
+                        sql = "SELECT DATE_FORMAT(bore_hourly_history.measureDate,'%H:%i') as measureTime from bore_hourly_history where deviceID = ? and measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW()";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps93 = dbcon.prepareStatement(sql);
+                        stmt = ps93;
+                        ps93.setString(1, String.valueOf((Object) bore));
+                        ResultSet rs = ps93.executeQuery();
                         while(rs.next())
                         {
                                 String measureTime = rs.getString("measureTime");
@@ -3264,9 +3299,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql = "";
-                        sql = "SELECT MAX(rainRunningTotalMM) as rainRunningTotalMax, MIN(rainRunningTotalMM) as rainRunningTotalMin from rain_hourly_history where deviceID = '" + deviceID + "' and rain_hourly_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by deviceStatusDate asc";
+                        sql = "SELECT MAX(rainRunningTotalMM) as rainRunningTotalMax, MIN(rainRunningTotalMM) as rainRunningTotalMin from rain_hourly_history where deviceID = ? and rain_hourly_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by deviceStatusDate asc";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps94 = dbcon.prepareStatement(sql);
+                        stmt = ps94;
+                        ps94.setString(1, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps94.executeQuery();
 			while(rs.next())
                         {
                                 rainMax = rs.getString("rainRunningTotalMax");
@@ -3305,10 +3343,13 @@ public class ChartView
                         String sql = "";
 			if (weatherDataType == WeatherData.RAINTOTAL)
                         {
-                                sql = "SELECT DATE_FORMAT(rain_hourly_history.deviceStatusDate,'%Y-%m-%d %H:%i:%S') as deviceStatusDate,rainRunningTotalMM from rain_hourly_history where deviceID = '" + deviceID + "' and rain_hourly_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by deviceStatusDate asc";
+                                sql = "SELECT DATE_FORMAT(rain_hourly_history.deviceStatusDate,'%Y-%m-%d %H:%i:%S') as deviceStatusDate,rainRunningTotalMM from rain_hourly_history where deviceID = ? and rain_hourly_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by deviceStatusDate asc";
                         }
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps95 = dbcon.prepareStatement(sql);
+                        stmt = ps95;
+                        ps95.setString(1, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps95.executeQuery();
                         while(rs.next())
                         {
                                 String deviceStatusDate = rs.getString("deviceStatusDate");
@@ -3350,14 +3391,18 @@ public class ChartView
                         String sql = "";
 			if (weatherDataType == WeatherData.RAINTOTAL)
 			{
-                        	sql = "SELECT DATE_FORMAT(rain_history.deviceStatusDate,'%Y-%m-%d %H:%i:%S') as deviceStatusDate,rainDailyMM,rainRunningTotalMM from rain_history where deviceID = '" + deviceID + "' and rain_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by deviceStatusDate asc";
+                        	sql = "SELECT DATE_FORMAT(rain_history.deviceStatusDate,'%Y-%m-%d %H:%i:%S') as deviceStatusDate,rainDailyMM,rainRunningTotalMM from rain_history where deviceID = ? and rain_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by deviceStatusDate asc";
                        	}
 			if (weatherDataType == WeatherData.RAIN)
 			{
-				sql = "SELECT SUM(rain_history.rainDailyMM) as rainDailyTotal,DATE_FORMAT(rain_history.deviceStatusDate, '%Y-%m-%d %H:%i:%S') as deviceStatusDate FROM XCIS_CENTRAL.rain_history where deviceID = '" + deviceID + "' and rain_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() GROUP BY DATE_FORMAT(rain_history.deviceStatusDate,'%Y-%m-%d') order by deviceStatusDate asc";
+				sql = "SELECT SUM(rain_history.rainDailyMM) as rainDailyTotal,DATE_FORMAT(rain_history.deviceStatusDate, '%Y-%m-%d %H:%i:%S') as deviceStatusDate FROM XCIS_CENTRAL.rain_history where deviceID = ? and rain_history.deviceStatusDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() GROUP BY DATE_FORMAT(rain_history.deviceStatusDate,'%Y-%m-%d') order by deviceStatusDate asc";
 			} 
 			System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps96 = dbcon.prepareStatement(sql);
+                        stmt = ps96;
+                        ps96.setString(1, String.valueOf((Object) deviceID));
+                        ps96.setString(2, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps96.executeQuery();
                         while(rs.next())
                         {
                                 String deviceStatusDate = rs.getString("deviceStatusDate");
@@ -3401,9 +3446,12 @@ public class ChartView
                 {
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT DATE_FORMAT(weather_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,temperature,humidity,pressure from weather_hourly_history where deviceID = '" + deviceID + "' and weather_hourly_history.measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by measureDate asc";
+                        sql = "SELECT DATE_FORMAT(weather_hourly_history.measureDate,'%Y-%m-%d %H:%i:%S') as measureTime,temperature,humidity,pressure from weather_hourly_history where deviceID = ? and weather_hourly_history.measureDate between DATE_SUB(NOW(), INTERVAL 24 HOUR) and NOW() order by measureDate asc";
                         //System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps97 = dbcon.prepareStatement(sql);
+                        stmt = ps97;
+                        ps97.setString(1, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps97.executeQuery();
                         while(rs.next())
                         {
                                 String measureTime = rs.getString("measureTime");

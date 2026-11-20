@@ -23,7 +23,7 @@ public class XcisRegisterServletRest extends HttpServlet
 		String jsonString = IOUtils.toString(request.getInputStream());
 		JSONObject obj = new JSONObject(jsonString);
 		System.out.println("XcisRegisterServletRest - got here");
-		System.out.println(jsonString);
+		// (removed: logged the request body, which contains the password)
 		String userID = obj.getString("userID");
 		String password = obj.getString("password");
         String userName = obj.getString("userName");
@@ -33,7 +33,7 @@ public class XcisRegisterServletRest extends HttpServlet
 
 
 		System.out.println(userID);
-		System.out.println(password);
+		// (removed: logged the password)
 		System.out.println(email);
 		System.out.println(gatewayID);
 		System.out.println(gatewayName);
@@ -44,7 +44,6 @@ public class XcisRegisterServletRest extends HttpServlet
         Boolean result2 = api.registerGateway(out, gatewayID, gatewayName, "", "", "");
 		api.close();
 
-		response.setHeader("Access-Control-Allow-Origin", "*");
 		response.setContentType("application/json");
 		response.setContentType("text/html");
 		response.setStatus(200);

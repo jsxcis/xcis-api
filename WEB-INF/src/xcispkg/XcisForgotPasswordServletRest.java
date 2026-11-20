@@ -31,7 +31,6 @@ public class XcisForgotPasswordServletRest extends HttpServlet
 		PasswordResetService passwordResetService = new PasswordResetService();
 		passwordResetService.requestReset(userID);
 			
-		response.setHeader("Access-Control-Allow-Origin", "*");
 		response.setContentType("application/json");
 		response.setContentType("text/html");
 		response.setStatus(200);

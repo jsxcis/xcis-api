@@ -60,7 +60,6 @@ public class XcisWindSensorDailyHistoryServletRest extends HttpServlet
                 api.getWindSensorDirectionHistoryJSON(out,deviceID,req,	selectedDate);
         }
 	api.close();
-	response.setHeader("Access-Control-Allow-Origin", "*");
 	response.setContentType("application/json");
 	response.setContentType("text/html");
 	response.setStatus(200);

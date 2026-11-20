@@ -32,14 +32,10 @@ public class BoreSwitch
 	}
 	public BoreSwitch()
 	{
-		loginUser = "xcisdb";
-		loginPassword = "xcisdb1967";
-		loginUrl = "jdbc:mysql://localhost:3306/XCIS_CENTRAL?useSSL=false";
 		try
 		{
-			Class.forName("com.mysql.jdbc.Driver");
                 	//System.out.println("Connecting to database...");
-			dbcon = DriverManager.getConnection(loginUrl,loginUser,loginPassword);
+			dbcon = Db.connect();
 		}
 		catch(Exception e)
         	{
@@ -64,9 +60,12 @@ public class BoreSwitch
         		sql += "deviceStatusDate=";
         		sql += "NOW() ";
         		sql += " where deviceID=";
-        		sql += "'" + deviceID +"'";
+        		sql += "?";
                 	//System.out.println("query:" + sql);
-                	stmt.executeUpdate(sql);
+                	PreparedStatement ps78 = dbcon.prepareStatement(sql);
+                	stmt = ps78;
+                	ps78.setString(1, String.valueOf((Object) deviceID));
+                	ps78.executeUpdate();
 			if (deviceComm.equals("MESH"))
 			{
 				boreOnMesh(deviceID);
@@ -174,9 +173,12 @@ public class BoreSwitch
                         sql += "deviceStatusDate=";
                         sql += "NOW() ";
                         sql += " where deviceID=";
-                        sql += "'" + deviceID +"'";
+                        sql += "?";
                         //System.out.println("query:" + sql);
-                        stmt.executeUpdate(sql);
+                        PreparedStatement ps79 = dbcon.prepareStatement(sql);
+                        stmt = ps79;
+                        ps79.setString(1, String.valueOf((Object) deviceID));
+                        ps79.executeUpdate();
 			if (deviceComm.equals("MESH"))
                         {
                                 boreOffMesh(deviceID);
@@ -280,8 +282,11 @@ public class BoreSwitch
 			String deviceIP = null;
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT deviceIP FROM device where deviceID = '" + deviceID + "'";
-                        ResultSet rs = stmt.executeQuery(sql);
+                        sql = "SELECT deviceIP FROM device where deviceID = ?";
+                        PreparedStatement ps80 = dbcon.prepareStatement(sql);
+                        stmt = ps80;
+                        ps80.setString(1, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps80.executeQuery();
                         while(rs.next())
                         {
                                 deviceIP = rs.getString("deviceIP");

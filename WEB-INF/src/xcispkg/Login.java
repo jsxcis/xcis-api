@@ -34,14 +34,9 @@ public class Login
     }
 	public Login()
 	{
-		loginUser = "xcisdb";
-		loginPassword = "xcisdb1967";
-		loginUrl = "jdbc:mysql://localhost:3306/XCIS_CENTRAL?useSSL=false";
 		try
 		{
-			Class.forName("com.mysql.jdbc.Driver");
-            //System.out.println("Connecting to database...");
-			dbcon = DriverManager.getConnection(loginUrl,loginUser,loginPassword);
+			dbcon = Db.connect();
 		}
 		catch(Exception e)
         {
@@ -108,11 +103,10 @@ public class Login
 		String role = "NULL";
 		try
                 {
-                        stmt = dbcon.createStatement();
-                        String sql;
-                        sql = "SELECT role FROM user where userID = '" + userID + "'";
-			//System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps = dbcon.prepareStatement("SELECT role FROM user where userID = ?");
+                        stmt = ps;
+                        ps.setString(1, userID);
+                        ResultSet rs = ps.executeQuery();
                         while(rs.next())
                         {
                                 role = rs.getString("role");
@@ -136,29 +130,25 @@ public class Login
 	}
 	public boolean loginUser(String userName, String password)
 	{
-		System.out.println("login:" + userName + "," + password);
 		try
 		{
-            stmt = dbcon.createStatement();
-            String sql;
-            sql = "SELECT userID,password_hash FROM user";
-            ResultSet rs = stmt.executeQuery(sql);
+            PreparedStatement ps = dbcon.prepareStatement("SELECT userID,password_hash FROM user WHERE userID = ?");
+            stmt = ps;
+            ps.setString(1, userName);
+            ResultSet rs = ps.executeQuery();
             while(rs.next())
             {
                 String usrName = rs.getString("userID");
                 String hash = rs.getString("password_hash");
-				if (usrName.equals(userName))
+				// Exact match: the column collation is case-insensitive.
+				if (userName.equals(usrName) && hash != null && hash.startsWith("argon2id$") && PasswordHasher.verify(hash, password.toCharArray()))
 				{
-					//System.out.println("Found user");
-					if (PasswordHasher.verify(hash, password.toCharArray()))
-					{
-						loggedIn = true;
-						System.out.print("Logged in:" + userName);
-						System.out.println(",time:" + new java.util.Date());
-						rs.close();
-						stmt.close();
-						return true;
-					}
+					loggedIn = true;
+					System.out.print("Logged in:" + userName);
+					System.out.println(",time:" + new java.util.Date());
+					rs.close();
+					stmt.close();
+					return true;
 				}
             }
             rs.close();

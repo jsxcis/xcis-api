@@ -19,22 +19,22 @@ public class XcisLoginServletRest extends HttpServlet
 	public void doGet(HttpServletRequest request, HttpServletResponse response)
                throws IOException, ServletException
 	{
-		System.out.println("XcisLoginServletRest1");
 		String jsonString = IOUtils.toString(request.getInputStream());
 		JSONObject obj = new JSONObject(jsonString);
-		System.out.println("XcisLoginServletRest - got here");
-		System.out.println(jsonString);
 		String userID = obj.getString("userID");
 		String password = obj.getString("password");
-		System.out.println(userID);
-		System.out.println(password);
 		Login myLogin = new Login();
-		myLogin.displayDetails();
 		if (myLogin.loginUser(userID,password))
 		{
-			// Retrieve the current session, create one if not exists
+			// Discard any session that existed before login (prevents session
+			// fixation), then start a fresh one for this user.
+			HttpSession old = request.getSession(false);
+			if (old != null)
+			{
+				old.invalidate();
+			}
 			HttpSession session = request.getSession(true);
-			String sessionID = request.getSession().getId();
+			String sessionID = session.getId();
 			session.setAttribute("user", userID);
 			session.setAttribute("role",myLogin.getUserRole(userID));
 
@@ -57,22 +57,18 @@ public class XcisLoginServletRest extends HttpServlet
 			PrintWriter out = response.getWriter();
 			users.getUserDetails(out,userID,sessionID);
 			users.close();
-			response.setHeader("Access-Control-Allow-Origin", "*");
 			response.setContentType("application/json");
-			response.setContentType("text/html");
 			response.setStatus(200);
 			out.flush();
-			
+
 		}
 		else
 		{
-			System.out.println("Login failed");
-			
-			//request.getRequestDispatcher("xcis_login.htm").include(request,response);
-			response.setHeader("Access-Control-Allow-Origin", "*");
+			System.out.println("Login failed for user " + userID + " from " + request.getRemoteAddr());
+
+			// 401 so clients (and the admin UI) can tell a failed login from a successful one.
 			response.setContentType("application/json");
-			response.setContentType("text/html");
-			response.setStatus(200);
+			response.setStatus(401);
 			PrintWriter out = response.getWriter();
 			out.print("{\"error\":{\"text\":\"Bad request wrong username and password\"}}");
 		}

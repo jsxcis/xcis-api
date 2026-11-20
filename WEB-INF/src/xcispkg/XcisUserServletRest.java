@@ -23,7 +23,7 @@ public class XcisUserServletRest extends HttpServlet
 
         String jsonString = IOUtils.toString(request.getInputStream());
         JSONObject obj = new JSONObject(jsonString);
-        System.out.println(jsonString);
+        // (removed: logged the request body, which contains the password)
         String req = obj.getString("req");
         String state = obj.getString("state");
         String selection = obj.getString("selection");
@@ -56,7 +56,6 @@ public class XcisUserServletRest extends HttpServlet
         }
         api.close();
 
-    response.setHeader("Access-Control-Allow-Origin", "*");
     response.setContentType("application/json");
     response.setContentType("text/html");
     response.setStatus(200);

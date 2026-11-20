@@ -22,8 +22,8 @@ public class XcisConfirmPasswordResetServletRest extends HttpServlet
 		System.out.println("XcisConfirmPasswordResetServletRest");
          String token = request.getParameter("token");
         String newPassword = request.getParameter("newPassword");
-        System.out.println("Received token: " + token);
-        System.out.println("Received newPassword: " + newPassword);
+        // (removed: logged the reset token)
+        // (removed: logged the new password)
 
         if (token == null || token.isBlank() || newPassword == null || newPassword.length() < 8) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "token and a newPassword (min 8 chars) are required");
@@ -44,7 +44,6 @@ public class XcisConfirmPasswordResetServletRest extends HttpServlet
         }
 
 			
-		response.setHeader("Access-Control-Allow-Origin", "*");
 		response.setContentType("application/json");
 		response.setContentType("text/html");
 		response.setStatus(200);

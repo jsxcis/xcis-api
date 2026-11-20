@@ -38,15 +38,11 @@ public class API
         }
 	public API()
 	{
-		loginUser = "xcisdb";
-                loginPassword = "xcisdb1967";
                 loginParams = "-X";
-		loginUrl = "jdbc:mysql://localhost:3306/XCIS_CENTRAL?useSSL=false";
 		try
 		{
-			Class.forName("com.mysql.jdbc.Driver");
                 	//System.out.println("Connecting to database...");
-			dbcon = DriverManager.getConnection(loginUrl,loginUser,loginPassword);
+			dbcon = Db.connect();
 		}
 		catch(Exception e)
         	{
@@ -196,11 +192,15 @@ public class API
                 String selector;
 
                 //sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate() order by levelTime asc";
-                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = '" + selectedDate + "' order by levelTime asc";
+                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = ? and cast(levelDate as DATE) = ? order by levelTime asc";
 
 
                 System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps1 = dbcon.prepareStatement(sql);
+                stmt = ps1;
+                ps1.setString(1, String.valueOf((Object) deviceID));
+                ps1.setString(2, String.valueOf((Object) selectedDate));
+                ResultSet rs = ps1.executeQuery();
                 while(rs.next())
                 {
                         String averageLevel = rs.getString("averageLevel");
@@ -248,10 +248,13 @@ public class API
         	String sql;
                 String selector;
 
-                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from fence_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate() order by levelTime asc";
+                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from fence_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate() order by levelTime asc";
 
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps2 = dbcon.prepareStatement(sql);
+                stmt = ps2;
+                ps2.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps2.executeQuery();
                 while(rs.next())
                 {
                         String averageLevel = rs.getString("averageLevel");
@@ -333,9 +336,12 @@ public class API
                  }
 
 
-                sql = "SELECT averageLevel, levelDate,deviceID from trough_daily_history where deviceID = '" + deviceID + "' " + selector + " order by levelDate asc limit 365";
+                sql = "SELECT averageLevel, levelDate,deviceID from trough_daily_history where deviceID = ? " + selector + " order by levelDate asc limit 365";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps1 = dbcon.prepareStatement(sql);
+                stmt = ps1;
+                ps1.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps1.executeQuery();
                 while(rs.next())
                 {
                         
@@ -417,9 +423,12 @@ public class API
                  }
 
 
-                sql = "SELECT averageLevel, levelDate,deviceID from fence_daily_history where deviceID = '" + deviceID + "' " + selector + " order by levelDate asc limit 365";
+                sql = "SELECT averageLevel, levelDate,deviceID from fence_daily_history where deviceID = ? " + selector + " order by levelDate asc limit 365";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps2 = dbcon.prepareStatement(sql);
+                stmt = ps2;
+                ps2.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps2.executeQuery();
                 while(rs.next())
                 {
                         
@@ -470,10 +479,13 @@ public class API
 
                 // fenceDailyAverage
                 //sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as fenceDailyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate()";
-                sql = "select avg(averageLevel) as fenceDailyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate()";
+                sql = "select avg(averageLevel) as fenceDailyAverage from fence_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate()";
                 
                 System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps3 = dbcon.prepareStatement(sql);
+                stmt = ps3;
+                ps3.setString(1, String.valueOf((Object) deviceID));
+                rs = ps3.executeQuery();
 
                 while (rs.next())
                 {
@@ -484,10 +496,13 @@ public class API
 
                 // fenceWeeklyAverage
                 //sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as fenceWeeklyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
-                sql = "select avg(averageLevel) as fenceWeeklyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
+                sql = "select avg(averageLevel) as fenceWeeklyAverage from fence_hourly_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
                 
                 System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps4 = dbcon.prepareStatement(sql);
+                stmt = ps4;
+                ps4.setString(1, String.valueOf((Object) deviceID));
+                rs = ps4.executeQuery();
                 while (rs.next())
                 {
                         String fenceWeeklyAverage = rs.getString("fenceWeeklyAverage");
@@ -496,10 +511,13 @@ public class API
                 }
                  // fenceMonthlyAverage
                  //sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as fenceMonthlyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
-                 sql = "select avg(averageLevel) as fenceMonthlyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
+                 sql = "select avg(averageLevel) as fenceMonthlyAverage from fence_hourly_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
                  
                  System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps5 = dbcon.prepareStatement(sql);
+                 stmt = ps5;
+                 ps5.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps5.executeQuery();
                  while (rs.next())
                  {
                         String fenceMonthlyAverage = rs.getString("fenceMonthlyAverage");
@@ -508,10 +526,13 @@ public class API
                  }
                  // fenceQuarterlyAverage
                  //sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  fenceQuarterlyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
-                 sql = "select avg(averageLevel) as  fenceQuarterlyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
+                 sql = "select avg(averageLevel) as  fenceQuarterlyAverage from fence_hourly_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
                  
                  System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps6 = dbcon.prepareStatement(sql);
+                 stmt = ps6;
+                 ps6.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps6.executeQuery();
                  while (rs.next())
                  {
                         String fenceQuarterlyAverage = rs.getString("fenceQuarterlyAverage");
@@ -520,10 +541,13 @@ public class API
                  }
                  // fenceYearlyAverage
                  ///sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  fenceYearlyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and year(cast(levelDate as DATE)) = year(CURDATE())";
-                 sql = "select avg(averageLevel) as  fenceYearlyAverage from fence_hourly_history where deviceID = '" + deviceID + "' and year(cast(levelDate as DATE)) = year(CURDATE())";
+                 sql = "select avg(averageLevel) as  fenceYearlyAverage from fence_hourly_history where deviceID = ? and year(cast(levelDate as DATE)) = year(CURDATE())";
                  
                  System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps7 = dbcon.prepareStatement(sql);
+                 stmt = ps7;
+                 ps7.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps7.executeQuery();
                  while (rs.next())
                  {
                         String fenceYearlyAverage = rs.getString("fenceYearlyAverage");
@@ -531,9 +555,12 @@ public class API
                         fencedetails.put("fenceYearlyAverage",fenceYearlyAverage);
                  }
                  // fenceAllTimeAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  fenceAllTimeAverage from fence_hourly_history where deviceID = '" + deviceID + "'";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  fenceAllTimeAverage from fence_hourly_history where deviceID = ?";
                  System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps8 = dbcon.prepareStatement(sql);
+                 stmt = ps8;
+                 ps8.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps8.executeQuery();
                  while (rs.next())
                  {
                         String fenceAllTimeAverage = rs.getString("fenceAllTimeAverage");
@@ -576,9 +603,12 @@ public class API
                 JSONObject troughdetails = new JSONObject();
 
                 // tankDailyAverage
-                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as troughDailyAverage from trough_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate()";
+                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as troughDailyAverage from trough_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate()";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps9 = dbcon.prepareStatement(sql);
+                stmt = ps9;
+                ps9.setString(1, String.valueOf((Object) deviceID));
+                rs = ps9.executeQuery();
 
                 while (rs.next())
                 {
@@ -588,9 +618,12 @@ public class API
                 }
 
                 // troughWeeklyAverage
-                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as troughWeeklyAverage from trough_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
+                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as troughWeeklyAverage from trough_hourly_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps10 = dbcon.prepareStatement(sql);
+                stmt = ps10;
+                ps10.setString(1, String.valueOf((Object) deviceID));
+                rs = ps10.executeQuery();
                 while (rs.next())
                 {
                         String troughWeeklyAverage = rs.getString("troughWeeklyAverage");
@@ -598,9 +631,12 @@ public class API
                         troughdetails.put("troughWeeklyAverage",troughWeeklyAverage);
                 }
                  // troughMonthlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as troughMonthlyAverage from trough_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as troughMonthlyAverage from trough_hourly_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
                  System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps11 = dbcon.prepareStatement(sql);
+                 stmt = ps11;
+                 ps11.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps11.executeQuery();
                  while (rs.next())
                  {
                         String troughMonthlyAverage = rs.getString("troughMonthlyAverage");
@@ -608,9 +644,12 @@ public class API
                         troughdetails.put("troughMonthlyAverage",troughMonthlyAverage);
                  }
                  // troughQuarterlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  troughQuarterlyAverage from trough_hourly_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  troughQuarterlyAverage from trough_hourly_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps12 = dbcon.prepareStatement(sql);
+                 stmt = ps12;
+                 ps12.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps12.executeQuery();
                  while (rs.next())
                  {
                         String troughQuarterlyAverage = rs.getString("troughQuarterlyAverage");
@@ -618,9 +657,12 @@ public class API
                         troughdetails.put("troughQuarterlyAverage",troughQuarterlyAverage);
                  }
                  // troughYearlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  troughYearlyAverage from trough_hourly_history where deviceID = '" + deviceID + "' and year(cast(levelDate as DATE)) = year(CURDATE())";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  troughYearlyAverage from trough_hourly_history where deviceID = ? and year(cast(levelDate as DATE)) = year(CURDATE())";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps13 = dbcon.prepareStatement(sql);
+                 stmt = ps13;
+                 ps13.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps13.executeQuery();
                  while (rs.next())
                  {
                         String troughYearlyAverage = rs.getString("troughYearlyAverage");
@@ -628,9 +670,12 @@ public class API
                         troughdetails.put("troughYearlyAverage",troughYearlyAverage);
                  }
                  // troughAllTimeAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  troughAllTimeAverage from trough_hourly_history where deviceID = '" + deviceID + "'";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  troughAllTimeAverage from trough_hourly_history where deviceID = ?";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps14 = dbcon.prepareStatement(sql);
+                 stmt = ps14;
+                 ps14.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps14.executeQuery();
                  while (rs.next())
                  {
                         String troughAllTimeAverage = rs.getString("troughAllTimeAverage");
@@ -671,10 +716,13 @@ public class API
         	String sql;
                 String selector;
 
-                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from tank_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate() order by levelTime asc";
+                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from tank_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate() order by levelTime asc";
 
                 System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps15 = dbcon.prepareStatement(sql);
+                stmt = ps15;
+                ps15.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps15.executeQuery();
                 while(rs.next())
                 {
                         String averageLevel = rs.getString("averageLevel");
@@ -756,9 +804,12 @@ public class API
                  }
 
 
-                sql = "SELECT averageLevel, levelDate,deviceID from tank_daily_history where deviceID = '" + deviceID + "' " + selector + " order by levelDate asc limit 365";
+                sql = "SELECT averageLevel, levelDate,deviceID from tank_daily_history where deviceID = ? " + selector + " order by levelDate asc limit 365";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps3 = dbcon.prepareStatement(sql);
+                stmt = ps3;
+                ps3.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps3.executeQuery();
                 while(rs.next())
                 {
                         
@@ -807,9 +858,12 @@ public class API
                 String selector;
 
 
-                sql = "SELECT flowLPerScan as flowDailyL, time(deviceStatusDate) as flowDate, flowingFlag,flowRate from flow_history where deviceID = '" + deviceID + "' and date(deviceStatusDate) = curdate() order by deviceStatusDate asc";
+                sql = "SELECT flowLPerScan as flowDailyL, time(deviceStatusDate) as flowDate, flowingFlag,flowRate from flow_history where deviceID = ? and date(deviceStatusDate) = curdate() order by deviceStatusDate asc";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps16 = dbcon.prepareStatement(sql);
+                stmt = ps16;
+                ps16.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps16.executeQuery();
                 while(rs.next())
                 {
         
@@ -895,9 +949,12 @@ public class API
                  }
 
 
-                sql = "SELECT deviceID,deviceName, deviceType,loraID,flowDailyL,flowDate from flow_daily_history where deviceID = '" + deviceID + "' " + selector + " order by flowDate asc limit 365";
+                sql = "SELECT deviceID,deviceName, deviceType,loraID,flowDailyL,flowDate from flow_daily_history where deviceID = ? " + selector + " order by flowDate asc limit 365";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps4 = dbcon.prepareStatement(sql);
+                stmt = ps4;
+                ps4.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps4.executeQuery();
                 while(rs.next())
                 {
                         
@@ -949,9 +1006,12 @@ public class API
                 String selector;
 
 
-                sql = "SELECT rainMMPerScan as rainDailyMM, time(deviceStatusDate) as rainDate, rainingFlag from rain_history where deviceID = '" + deviceID + "' and date(deviceStatusDate) = curdate() order by deviceStatusDate asc";
+                sql = "SELECT rainMMPerScan as rainDailyMM, time(deviceStatusDate) as rainDate, rainingFlag from rain_history where deviceID = ? and date(deviceStatusDate) = curdate() order by deviceStatusDate asc";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps17 = dbcon.prepareStatement(sql);
+                stmt = ps17;
+                ps17.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps17.executeQuery();
                 while(rs.next())
                 {
         
@@ -1035,9 +1095,12 @@ public class API
                  }
 
 
-                sql = "SELECT deviceID,deviceName, deviceType,loraID,rainDailyMM,rainDate from rain_daily_history where deviceID = '" + deviceID + "' " + selector + " order by rainDate asc limit 365";
+                sql = "SELECT deviceID,deviceName, deviceType,loraID,rainDailyMM,rainDate from rain_daily_history where deviceID = ? " + selector + " order by rainDate asc limit 365";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps5 = dbcon.prepareStatement(sql);
+                stmt = ps5;
+                ps5.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps5.executeQuery();
                 while(rs.next())
                 {
                         
@@ -1090,9 +1153,12 @@ public class API
                 JSONObject tankdetails = new JSONObject();
 
                 // tankDailyAverage
-                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankDailyAverage from tank_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate()";
+                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankDailyAverage from tank_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate()";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps18 = dbcon.prepareStatement(sql);
+                stmt = ps18;
+                ps18.setString(1, String.valueOf((Object) deviceID));
+                rs = ps18.executeQuery();
 
                 while (rs.next())
                 {
@@ -1102,9 +1168,12 @@ public class API
                 }
 
                 // tankWeeklyAverage
-                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankWeeklyAverage from tank_daily_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
+                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankWeeklyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps19 = dbcon.prepareStatement(sql);
+                stmt = ps19;
+                ps19.setString(1, String.valueOf((Object) deviceID));
+                rs = ps19.executeQuery();
                 while (rs.next())
                 {
                         String tankWeeklyAverage = rs.getString("tankWeeklyAverage");
@@ -1112,9 +1181,12 @@ public class API
                         tankdetails.put("tankWeeklyAverage",tankWeeklyAverage);
                 }
                  // tankMonthlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankMonthlyAverage from tank_daily_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankMonthlyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps20 = dbcon.prepareStatement(sql);
+                 stmt = ps20;
+                 ps20.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps20.executeQuery();
                  while (rs.next())
                  {
                         String tankMonthlyAverage = rs.getString("tankMonthlyAverage");
@@ -1122,9 +1194,12 @@ public class API
                         tankdetails.put("tankMonthlyAverage",tankMonthlyAverage);
                  }
                  // tankQuarterlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankQuarterlyAverage from tank_daily_history where deviceID = '" + deviceID + "' and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankQuarterlyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps21 = dbcon.prepareStatement(sql);
+                 stmt = ps21;
+                 ps21.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps21.executeQuery();
                  while (rs.next())
                  {
                         String tankQuarterlyAverage = rs.getString("tankQuarterlyAverage");
@@ -1132,9 +1207,12 @@ public class API
                         tankdetails.put("tankQuarterlyAverage",tankQuarterlyAverage);
                  }
                  // tankYearlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankYearlyAverage from tank_daily_history where deviceID = '" + deviceID + "' and year(cast(levelDate as DATE)) = year(CURDATE())";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankYearlyAverage from tank_daily_history where deviceID = ? and year(cast(levelDate as DATE)) = year(CURDATE())";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps22 = dbcon.prepareStatement(sql);
+                 stmt = ps22;
+                 ps22.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps22.executeQuery();
                  while (rs.next())
                  {
                         String tankYearlyAverage = rs.getString("tankYearlyAverage");
@@ -1142,9 +1220,12 @@ public class API
                         tankdetails.put("tankYearlyAverage",tankYearlyAverage);
                  }
                  // tankAllTimeAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankAllTimeAverage from tank_daily_history where deviceID = '" + deviceID + "'";
+                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankAllTimeAverage from tank_daily_history where deviceID = ?";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps23 = dbcon.prepareStatement(sql);
+                 stmt = ps23;
+                 ps23.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps23.executeQuery();
                  while (rs.next())
                  {
                         String tankAllTimeAverage = rs.getString("tankAllTimeAverage");
@@ -1187,9 +1268,12 @@ public class API
                 JSONObject flowMeterdetails = new JSONObject();
 
                 // rainDailyMM
-                sql = "SELECT flowDailyL from flow_daily_history where deviceID = '" + deviceID + "' and flowDate = CURDATE()";
+                sql = "SELECT flowDailyL from flow_daily_history where deviceID = ? and flowDate = CURDATE()";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps24 = dbcon.prepareStatement(sql);
+                stmt = ps24;
+                ps24.setString(1, String.valueOf((Object) deviceID));
+                rs = ps24.executeQuery();
 
                 while (rs.next())
                 {
@@ -1198,9 +1282,12 @@ public class API
                         flowMeterdetails.put("flowDailyL",flowDailyL);
                 }
                 // rainWeeklyTotal
-                sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowWeeklyTotal from flow_daily_history where deviceID = '" + deviceID + "' and (year(flowDate) = year(curdate())) and (week(flowDate) = week(CURDATE()))";
+                sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowWeeklyTotal from flow_daily_history where deviceID = ? and (year(flowDate) = year(curdate())) and (week(flowDate) = week(CURDATE()))";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps25 = dbcon.prepareStatement(sql);
+                stmt = ps25;
+                ps25.setString(1, String.valueOf((Object) deviceID));
+                rs = ps25.executeQuery();
                 while (rs.next())
                 {
                         String flowWeeklyTotal = rs.getString("flowWeeklyTotal");
@@ -1208,9 +1295,12 @@ public class API
                         flowMeterdetails.put("flowWeeklyTotal",flowWeeklyTotal);
                 }
                  // rainMonthlyTotal
-                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowMonthlyTotal from flow_daily_history where deviceID = '" + deviceID + "' and (year(flowDate) = year(curdate())) and (month(flowDate) = month(CURDATE()))";
+                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowMonthlyTotal from flow_daily_history where deviceID = ? and (year(flowDate) = year(curdate())) and (month(flowDate) = month(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps26 = dbcon.prepareStatement(sql);
+                 stmt = ps26;
+                 ps26.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps26.executeQuery();
                  while (rs.next())
                  {
                         String flowMonthlyTotal = rs.getString("flowMonthlyTotal");
@@ -1218,9 +1308,12 @@ public class API
                         flowMeterdetails.put("flowMonthlyTotal",flowMonthlyTotal);
                  }
                  // rainQuarterlyTotal
-                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowQuarterlyTotal from flow_daily_history where deviceID = '" + deviceID + "' and (year(flowDate) = year(curdate())) and (quarter(flowDate) = quarter(CURDATE()))";
+                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowQuarterlyTotal from flow_daily_history where deviceID = ? and (year(flowDate) = year(curdate())) and (quarter(flowDate) = quarter(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps27 = dbcon.prepareStatement(sql);
+                 stmt = ps27;
+                 ps27.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps27.executeQuery();
                  while (rs.next())
                  {
                         String flowQuarterlyTotal = rs.getString("flowQuarterlyTotal");
@@ -1228,9 +1321,12 @@ public class API
                         flowMeterdetails.put("flowQuarterlyTotal",flowQuarterlyTotal);
                  }
                  // rainYearlyTotal
-                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowYearlyTotal from flow_daily_history where deviceID = '" + deviceID + "' and year(flowDate) = year(CURDATE())";
+                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowYearlyTotal from flow_daily_history where deviceID = ? and year(flowDate) = year(CURDATE())";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps28 = dbcon.prepareStatement(sql);
+                 stmt = ps28;
+                 ps28.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps28.executeQuery();
                  while (rs.next())
                  {
                         String flowYearlyTotal = rs.getString("flowYearlyTotal");
@@ -1238,9 +1334,12 @@ public class API
                         flowMeterdetails.put("flowYearlyTotal",flowYearlyTotal);
                  }
                  // rainAllTimeTotal
-                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowAllTimeTotal from flow_daily_history where deviceID = '" + deviceID + "'";
+                 sql = "select SUM(CAST(flowDailyL as DECIMAL(5,1))) as flowAllTimeTotal from flow_daily_history where deviceID = ?";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps29 = dbcon.prepareStatement(sql);
+                 stmt = ps29;
+                 ps29.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps29.executeQuery();
                  while (rs.next())
                  {
                         String flowAllTimeTotal = rs.getString("flowAllTimeTotal");
@@ -1283,9 +1382,12 @@ public class API
                 JSONObject rainGaugedetails = new JSONObject();
 
                 // rainDailyMM
-                sql = "SELECT rainDailyMM from rain_daily_history where deviceID = '" + deviceID + "' and rainDate = CURDATE()";
+                sql = "SELECT rainDailyMM from rain_daily_history where deviceID = ? and rainDate = CURDATE()";
                 //System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps30 = dbcon.prepareStatement(sql);
+                stmt = ps30;
+                ps30.setString(1, String.valueOf((Object) deviceID));
+                rs = ps30.executeQuery();
 
                 while (rs.next())
                 {
@@ -1294,9 +1396,12 @@ public class API
                         rainGaugedetails.put("rainDailyMM",rainDailyMM);
                 }
                 // rainWeeklyTotal
-                sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainWeeklyTotal from rain_daily_history where deviceID = '" + deviceID + "' and (year(rainDate) = year(curdate())) and (week(rainDate) = week(CURDATE()))";
+                sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainWeeklyTotal from rain_daily_history where deviceID = ? and (year(rainDate) = year(curdate())) and (week(rainDate) = week(CURDATE()))";
                // System.out.println(sql);
-                rs = stmt.executeQuery(sql);
+                PreparedStatement ps31 = dbcon.prepareStatement(sql);
+                stmt = ps31;
+                ps31.setString(1, String.valueOf((Object) deviceID));
+                rs = ps31.executeQuery();
                 while (rs.next())
                 {
                         String rainWeeklyTotal = rs.getString("rainWeeklyTotal");
@@ -1304,9 +1409,12 @@ public class API
                         rainGaugedetails.put("rainWeeklyTotal",rainWeeklyTotal);
                 }
                  // rainMonthlyTotal
-                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainMonthlyTotal from rain_daily_history where deviceID = '" + deviceID + "' and (year(rainDate) = year(curdate())) and (month(rainDate) = month(CURDATE()))";
+                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainMonthlyTotal from rain_daily_history where deviceID = ? and (year(rainDate) = year(curdate())) and (month(rainDate) = month(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps32 = dbcon.prepareStatement(sql);
+                 stmt = ps32;
+                 ps32.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps32.executeQuery();
                  while (rs.next())
                  {
                         String rainMonthlyTotal = rs.getString("rainMonthlyTotal");
@@ -1314,9 +1422,12 @@ public class API
                         rainGaugedetails.put("rainMonthlyTotal",rainMonthlyTotal);
                  }
                  // rainQuarterlyTotal
-                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainQuarterlyTotal from rain_daily_history where deviceID = '" + deviceID + "' and (year(rainDate) = year(curdate())) and (quarter(rainDate) = quarter(CURDATE()))";
+                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainQuarterlyTotal from rain_daily_history where deviceID = ? and (year(rainDate) = year(curdate())) and (quarter(rainDate) = quarter(CURDATE()))";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps33 = dbcon.prepareStatement(sql);
+                 stmt = ps33;
+                 ps33.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps33.executeQuery();
                  while (rs.next())
                  {
                         String rainQuarterlyTotal = rs.getString("rainQuarterlyTotal");
@@ -1324,9 +1435,12 @@ public class API
                         rainGaugedetails.put("rainQuarterlyTotal",rainQuarterlyTotal);
                  }
                  // rainYearlyTotal
-                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainYearlyTotal from rain_daily_history where deviceID = '" + deviceID + "' and year(rainDate) = year(CURDATE())";
+                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainYearlyTotal from rain_daily_history where deviceID = ? and year(rainDate) = year(CURDATE())";
                 // System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps34 = dbcon.prepareStatement(sql);
+                 stmt = ps34;
+                 ps34.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps34.executeQuery();
                  while (rs.next())
                  {
                         String rainYearlyTotal = rs.getString("rainYearlyTotal");
@@ -1334,9 +1448,12 @@ public class API
                         rainGaugedetails.put("rainYearlyTotal",rainYearlyTotal);
                  }
                  // rainAllTimeTotal
-                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainAllTimeTotal from rain_daily_history where deviceID = '" + deviceID + "'";
+                 sql = "select SUM(CAST(rainDailyMM as DECIMAL(5,1))) as rainAllTimeTotal from rain_daily_history where deviceID = ?";
                  //System.out.println(sql);
-                 rs = stmt.executeQuery(sql);
+                 PreparedStatement ps35 = dbcon.prepareStatement(sql);
+                 stmt = ps35;
+                 ps35.setString(1, String.valueOf((Object) deviceID));
+                 rs = ps35.executeQuery();
                  while (rs.next())
                  {
                         String rainAllTimeTotal = rs.getString("rainAllTimeTotal");
@@ -1399,11 +1516,21 @@ public class API
                         String rainMMPerPulse = String.valueOf(obj.getFloat("rainMMPerPulse"));   
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "',rainAccumFreq='" + rainAccumFreq + "',rainMMPerPulse='" + rainMMPerPulse + "'  where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?,rainAccumFreq=?,rainMMPerPulse=?  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps36 = dbcon.prepareStatement(sql);
+                        stmt = ps36;
+                        ps36.setString(1, String.valueOf((Object) deviceName));
+                        ps36.setString(2, String.valueOf((Object) deviceStatus));
+                        ps36.setString(3, String.valueOf((Object) deviceIP));
+                        ps36.setString(4, String.valueOf((Object) deviceLAT));
+                        ps36.setString(5, String.valueOf((Object) deviceLONG));
+                        ps36.setString(6, String.valueOf((Object) rainAccumFreq));
+                        ps36.setString(7, String.valueOf((Object) rainMMPerPulse));
+                        ps36.setString(8, String.valueOf((Object) deviceID));
+                        result = ps36.executeUpdate();
                         // Should read back the update to confirm success
                                 JSONObject rainGaugedetails = new JSONObject();
                                 rainGaugedetails.put("deviceID", deviceID);
@@ -1468,11 +1595,21 @@ public class API
                         String flowLPerPulse = String.valueOf(obj.getFloat("flowLPerPulse"));   
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "',flowAccumFreq='" + flowAccumFreq + "',flowLPerPulse='" + flowLPerPulse + "'  where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?,flowAccumFreq=?,flowLPerPulse=?  where deviceID=?";
                       //  System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps37 = dbcon.prepareStatement(sql);
+                        stmt = ps37;
+                        ps37.setString(1, String.valueOf((Object) deviceName));
+                        ps37.setString(2, String.valueOf((Object) deviceStatus));
+                        ps37.setString(3, String.valueOf((Object) deviceIP));
+                        ps37.setString(4, String.valueOf((Object) deviceLAT));
+                        ps37.setString(5, String.valueOf((Object) deviceLONG));
+                        ps37.setString(6, String.valueOf((Object) flowAccumFreq));
+                        ps37.setString(7, String.valueOf((Object) flowLPerPulse));
+                        ps37.setString(8, String.valueOf((Object) deviceID));
+                        result = ps37.executeUpdate();
                         // Should read back the update to confirm success
                                 JSONObject flowMeterdetails = new JSONObject();
                                 flowMeterdetails.put("deviceID", deviceID);
@@ -1540,17 +1677,18 @@ public class API
                         String deviceComm = obj.getString("deviceComm");
                         
                         
-                        stmt = dbcon.createStatement(); 
-                        String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG +  "',flowAccumFreq='" + flowAccumFreq + "',flowLPerPulse='" + flowLPerPulse;
-                        sql += "',deviceVersion='" + deviceVersion;
-                        sql += "',boreOnPulseDuration='" + boreOnPulseDuration;
-                        sql += "',deviceComm='" + deviceComm;
-                        sql += "'  where deviceID='" + deviceID + "'";
-                        System.out.println(sql);
+                        PreparedStatement psBore = dbcon.prepareStatement(
+                                "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID=?, deviceLAT=?,deviceLONG=?,flowAccumFreq=?,flowLPerPulse=?"
+                                + ",deviceVersion=?,boreOnPulseDuration=?,deviceComm=?  where deviceID=?");
+                        stmt = psBore;
+                        String[] boreValues = { deviceName, deviceStatus, deviceIP, loraID, deviceLAT, deviceLONG, flowAccumFreq, flowLPerPulse,
+                                deviceVersion, boreOnPulseDuration, deviceComm, deviceID };
+                        for (int i = 0; i < boreValues.length; i++)
+                        {
+                                psBore.setString(i + 1, String.valueOf((Object) boreValues[i]));
+                        }
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        result = psBore.executeUpdate();
                         // Should read back the update to confirm success
                         JSONObject boredetails = new JSONObject();
                         boredetails.put("deviceID", deviceID);
@@ -1596,10 +1734,13 @@ public class API
                         JSONArray deviceData = new JSONArray();
                         stmt = dbcon.createStatement();
                         String sql;
-			sql = "delete from device where deviceID = '" + deviceID + "'"; 
+			sql = "delete from device where deviceID = ?"; 
                         System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps38 = dbcon.prepareStatement(sql);
+                        stmt = ps38;
+                        ps38.setString(1, String.valueOf((Object) deviceID));
+                        result = ps38.executeUpdate();
 		   	//Should read back the update to confirm success
                         JSONObject deviceDetails = new JSONObject();
                         deviceDetails.put("deviceID", deviceID);
@@ -1633,10 +1774,13 @@ public class API
                         JSONArray userData = new JSONArray();
                         stmt = dbcon.createStatement();
                         String sql;
-			sql = "delete from user where userID = '" + userID + "'"; 
+			sql = "delete from user where userID = ?"; 
                         System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps39 = dbcon.prepareStatement(sql);
+                        stmt = ps39;
+                        ps39.setString(1, String.valueOf((Object) userID));
+                        result = ps39.executeUpdate();
 		   	//Should read back the update to confirm success
                         JSONObject userDetails = new JSONObject();
                         userDetails.put("userID", userID);
@@ -1670,7 +1814,7 @@ public class API
                 try
                 {
                         hash = PasswordHasher.hash(pw);
-                        System.out.println("Hashed password: " + hash);
+                        // (removed: logged the password hash)
                 }
                 finally{
                         Arrays.fill(pw, '0');
@@ -1681,10 +1825,17 @@ public class API
                         JSONArray userData = new JSONArray();
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "INSERT INTO user (userID, userName, email, password_hash, role) VALUES ('" + userID + "', '" + userName + "', '" + userEmail + "','" + hash + "', '" + userRole + "')";
+                        sql = "INSERT INTO user (userID, userName, email, password_hash, role) VALUES (?, ?, ?,?, ?)";
                         System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps40 = dbcon.prepareStatement(sql);
+                        stmt = ps40;
+                        ps40.setString(1, String.valueOf((Object) userID));
+                        ps40.setString(2, String.valueOf((Object) userName));
+                        ps40.setString(3, String.valueOf((Object) userEmail));
+                        ps40.setString(4, String.valueOf((Object) hash));
+                        ps40.setString(5, String.valueOf((Object) userRole));
+                        result = ps40.executeUpdate();
                         //Should read back the update to confirm success
                         JSONObject userDetails = new JSONObject();
                         userDetails.put("userID", userID);
@@ -1718,10 +1869,17 @@ public class API
                         JSONArray gatewayData = new JSONArray();
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "INSERT INTO gateway (gatewayID, gatewayName, gatewayIP, gatewayLAT, gatewayLONG) VALUES ('" + gatewayID + "', '" + gatewayName + "', '" + gatewayIP + "','" + gatewayLAT + "', '" + gatewayLONG + "')";
+                        sql = "INSERT INTO gateway (gatewayID, gatewayName, gatewayIP, gatewayLAT, gatewayLONG) VALUES (?, ?, ?,?, ?)";
                         System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps41 = dbcon.prepareStatement(sql);
+                        stmt = ps41;
+                        ps41.setString(1, String.valueOf((Object) gatewayID));
+                        ps41.setString(2, String.valueOf((Object) gatewayName));
+                        ps41.setString(3, String.valueOf((Object) gatewayIP));
+                        ps41.setString(4, String.valueOf((Object) gatewayLAT));
+                        ps41.setString(5, String.valueOf((Object) gatewayLONG));
+                        result = ps41.executeUpdate();
                         //Should read back the update to confirm success
                         JSONObject gatewayDetails = new JSONObject();
                         gatewayDetails.put("gatewayID", gatewayID);
@@ -1755,7 +1913,7 @@ public class API
                 try
                 {
                         hash = PasswordHasher.hash(pw);
-                        System.out.println("Hashed password: " + hash);
+                        // (removed: logged the password hash)
                 }
                 finally{
                         Arrays.fill(pw, '0');
@@ -1766,10 +1924,19 @@ public class API
                         JSONArray userData = new JSONArray();
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "INSERT INTO user (userID, userName, email, password_hash, gateway_hash,gatewayName, role) VALUES ('" + userID + "', '" + userName + "', '" + userEmail + "','" + hash + "', '" + gatewayID + "', '" + gatewayName + "', '" + userRole + "')";
+                        sql = "INSERT INTO user (userID, userName, email, password_hash, gateway_hash,gatewayName, role) VALUES (?, ?, ?,?, ?, ?, ?)";
                         System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps42 = dbcon.prepareStatement(sql);
+                        stmt = ps42;
+                        ps42.setString(1, String.valueOf((Object) userID));
+                        ps42.setString(2, String.valueOf((Object) userName));
+                        ps42.setString(3, String.valueOf((Object) userEmail));
+                        ps42.setString(4, String.valueOf((Object) hash));
+                        ps42.setString(5, String.valueOf((Object) gatewayID));
+                        ps42.setString(6, String.valueOf((Object) gatewayName));
+                        ps42.setString(7, String.valueOf((Object) userRole));
+                        result = ps42.executeUpdate();
                         //Should read back the update to confirm success
                         JSONObject userDetails = new JSONObject();
                         userDetails.put("userID", userID);
@@ -1806,9 +1973,12 @@ public class API
                         stmt = dbcon.createStatement();
         	        String sql;
                 
-                        sql = "SELECT email from user where userID='" + userID + "'";
+                        sql = "SELECT email from user where userID=?";
                         System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps43 = dbcon.prepareStatement(sql);
+                        stmt = ps43;
+                        ps43.setString(1, String.valueOf((Object) userID));
+                        ResultSet rs = ps43.executeQuery();
                         while(rs.next())
                         {
                                 email = rs.getString("email");
@@ -1838,9 +2008,12 @@ public class API
                         stmt = dbcon.createStatement();
         	        String sql;
                 
-                        sql = "SELECT userID from user where email='" + email + "'";
+                        sql = "SELECT userID from user where email=?";
                         System.out.println(sql);
-                        ResultSet rs = stmt.executeQuery(sql);
+                        PreparedStatement ps44 = dbcon.prepareStatement(sql);
+                        stmt = ps44;
+                        ps44.setString(1, String.valueOf((Object) email));
+                        ResultSet rs = ps44.executeQuery();
                         while(rs.next())
                         {
                                 userID = rs.getString("userID");
@@ -1869,7 +2042,7 @@ public class API
                 try
                 {
                         hash = PasswordHasher.hash(pw);
-                        System.out.println("Hashed password: " + hash);
+                        // (removed: logged the password hash)
                 }
                 finally{
                         Arrays.fill(pw, '0');
@@ -1878,9 +2051,13 @@ public class API
                 try
                 {
                         stmt = dbcon.createStatement();
-                        String sql = "UPDATE user SET password_hash='" + hash + "' WHERE userID='" + userID + "'";
+                        String sql = "UPDATE user SET password_hash=? WHERE userID=?";
                         System.out.println(sql);
-                        stmt.executeUpdate(sql);        
+                        PreparedStatement ps45 = dbcon.prepareStatement(sql);
+                        stmt = ps45;
+                        ps45.setString(1, String.valueOf((Object) hash));
+                        ps45.setString(2, String.valueOf((Object) userID));
+                        ps45.executeUpdate();        
                         stmt.close();
                 }
                 catch(SQLException se)
@@ -1899,8 +2076,11 @@ public class API
                 try
                 {
                         stmt = dbcon.createStatement();
-                        String sql = "DELETE FROM password_reset_tokens WHERE userId='" + userID + "'";
-                        stmt.executeUpdate(sql);
+                        String sql = "DELETE FROM password_reset_tokens WHERE userId=?";
+                        PreparedStatement ps46 = dbcon.prepareStatement(sql);
+                        stmt = ps46;
+                        ps46.setString(1, String.valueOf((Object) userID));
+                        ps46.executeUpdate();
                         stmt.close();
                 }
                 catch(SQLException se)
@@ -1932,8 +2112,11 @@ public class API
                 try
                 {
                         stmt = dbcon.createStatement();
-                        String sql = "SELECT * FROM password_reset_tokens WHERE token_hash='" + tokenHash + "'";
-                        ResultSet rs = stmt.executeQuery(sql);
+                        String sql = "SELECT * FROM password_reset_tokens WHERE token_hash=?";
+                        PreparedStatement ps47 = dbcon.prepareStatement(sql);
+                        stmt = ps47;
+                        ps47.setString(1, String.valueOf((Object) tokenHash));
+                        ResultSet rs = ps47.executeQuery();
                         if (rs.next())
                         {
                                 token = new PasswordResetToken();
@@ -1956,9 +2139,10 @@ public class API
         {
                 try
                 {
-                        stmt = dbcon.createStatement();
-                        String sql = "UPDATE password_reset_tokens SET used=1 WHERE id=" + id;
-                        stmt.executeUpdate(sql);
+                        PreparedStatement psToken = dbcon.prepareStatement("UPDATE password_reset_tokens SET used=1 WHERE id=?");
+                        stmt = psToken;
+                        psToken.setLong(1, id);
+                        psToken.executeUpdate();
                         stmt.close();
                 }
                 catch(SQLException se)
@@ -1974,9 +2158,12 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate from device where deviceID=?";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps48 = dbcon.prepareStatement(sql);
+                stmt = ps48;
+                ps48.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps48.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -2048,9 +2235,12 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,deviceUID,deviceStatus deviceStatusDate from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,deviceUID,deviceStatus deviceStatusDate from device where deviceID=?";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps49 = dbcon.prepareStatement(sql);
+                stmt = ps49;
+                ps49.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps49.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -2209,9 +2399,12 @@ public class API
                 String sql;
 
                 sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'WindSensor'";
-		sql+= " and deviceStatus = '" + state + "'";
+		sql+= " and deviceStatus = ?";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps50 = dbcon.prepareStatement(sql);
+                stmt = ps50;
+                ps50.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps50.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -2314,11 +2507,19 @@ public class API
                       
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "'  where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps51 = dbcon.prepareStatement(sql);
+                        stmt = ps51;
+                        ps51.setString(1, String.valueOf((Object) deviceName));
+                        ps51.setString(2, String.valueOf((Object) deviceStatus));
+                        ps51.setString(3, String.valueOf((Object) deviceIP));
+                        ps51.setString(4, String.valueOf((Object) deviceLAT));
+                        ps51.setString(5, String.valueOf((Object) deviceLONG));
+                        ps51.setString(6, String.valueOf((Object) deviceID));
+                        result = ps51.executeUpdate();
                         // Should read back the update to confirm success
                                 JSONObject windSensordetails = new JSONObject();
                                 windSensordetails.put("deviceID", deviceID);
@@ -2358,9 +2559,12 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,deviceUID,deviceStatus deviceStatusDate from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,deviceUID,deviceStatus deviceStatusDate from device where deviceID=?";
                 System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps52 = dbcon.prepareStatement(sql);
+                stmt = ps52;
+                ps52.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps52.executeQuery();
                 while(rs.next())
 		{
                         deviceID = rs.getString("deviceID");
@@ -2484,13 +2688,16 @@ public class API
                 sql += " ELSE 'N'";
                 sql += " END AS compass_heading";
                 sql += " FROM wind_history";
-                sql += " WHERE DATE(deviceStatusDate) = '" + selectedDate + "'"; 
+                sql += " WHERE DATE(deviceStatusDate) = ?"; 
                 sql += " GROUP BY DATE_FORMAT(deviceStatusDate, '%H')";
                 
                
         
                 System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps53 = dbcon.prepareStatement(sql);
+                stmt = ps53;
+                ps53.setString(1, String.valueOf((Object) selectedDate));
+                ResultSet rs = ps53.executeQuery();
                 while(rs.next())
                 {
                         String windSpeed = rs.getString("max_wind_speed");
@@ -2566,7 +2773,9 @@ public class API
                  if (req.equals("Daily_Speed_Direction"))
                  {
                          //selector = "  WHERE cast(deviceStatusDate as DATE) = curdate() ";
-                         selector = "  WHERE date(deviceStatusDate) = '" + selectedDate + "'"; 
+                         // selectedDate is inserted into SQL, so only accept YYYY-MM-DD.
+                         selector = "  WHERE date(deviceStatusDate) = "
+                                 + (selectedDate != null && selectedDate.matches("\\d{4}-\\d{2}-\\d{2}") ? "'" + selectedDate + "'" : "curdate()");
                  }
 
 		sql = "select";
@@ -2647,9 +2856,12 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate from device where deviceID=?";
                // System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps54 = dbcon.prepareStatement(sql);
+                stmt = ps54;
+                ps54.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps54.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -2725,9 +2937,12 @@ public class API
                 String sql;
 
                 sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'FlowMeter'";
-		sql+= " and deviceStatus = '" + state + "'";
+		sql+= " and deviceStatus = ?";
                // System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps55 = dbcon.prepareStatement(sql);
+                stmt = ps55;
+                ps55.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps55.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -2896,9 +3111,12 @@ public class API
                 String sql;
 
                 sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion,rainDailyMM from device where deviceType = 'RainGauge'";
-		sql+= " and deviceStatus = '" + state + "'";
+		sql+= " and deviceStatus = ?";
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps56 = dbcon.prepareStatement(sql);
+                stmt = ps56;
+                ps56.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps56.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -3077,11 +3295,19 @@ public class API
                       
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "'  where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps57 = dbcon.prepareStatement(sql);
+                        stmt = ps57;
+                        ps57.setString(1, String.valueOf((Object) deviceName));
+                        ps57.setString(2, String.valueOf((Object) deviceStatus));
+                        ps57.setString(3, String.valueOf((Object) deviceIP));
+                        ps57.setString(4, String.valueOf((Object) deviceLAT));
+                        ps57.setString(5, String.valueOf((Object) deviceLONG));
+                        ps57.setString(6, String.valueOf((Object) deviceID));
+                        result = ps57.executeUpdate();
                         // Should read back the update to confirm success
                         JSONObject weatherStndetails = new JSONObject();
                         weatherStndetails.put("deviceID", deviceID);
@@ -3120,10 +3346,13 @@ public class API
                 JSONArray weatherStnData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,altitude, deviceBattery,deviceStatusDate from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,altitude, deviceBattery,deviceStatusDate from device where deviceID=?";
 
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps58 = dbcon.prepareStatement(sql);
+                stmt = ps58;
+                ps58.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps58.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -3199,8 +3428,11 @@ public class API
                 String sql;
 
                 sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,temperature,pressure,humidity,altitude,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'WSTN'";
-		sql+= " and deviceStatus = '" + state + "'";
-                ResultSet rs = stmt.executeQuery(sql);
+		sql+= " and deviceStatus = ?";
+                PreparedStatement ps59 = dbcon.prepareStatement(sql);
+                stmt = ps59;
+                ps59.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps59.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -3276,10 +3508,13 @@ public class API
                 JSONArray weatherStnData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,windSpeed,direction, rainInchesPerHour,rainTotalInches, deviceBattery,deviceStatusDate from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,windSpeed,direction, rainInchesPerHour,rainTotalInches, deviceBattery,deviceStatusDate from device where deviceID=?";
 
                 //System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps60 = dbcon.prepareStatement(sql);
+                stmt = ps60;
+                ps60.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps60.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -3460,13 +3695,17 @@ public class API
                 sql += ", ROUND(AVG(humidity),0) AS avg_humidity";
                 sql += ", ROUND(AVG(pressure),0) AS avg_pressure"; 
                 //sql += " FROM weather_history WHERE date(deviceStatusDate) = CURDATE()";
-                sql += " FROM weather_history WHERE date(deviceStatusDate) = '" + selectedDate + "'";                                                                                                                                                                                                                          
-                sql += " AND deviceID = '" + deviceID + "'";
+                sql += " FROM weather_history WHERE date(deviceStatusDate) = ?";                                                                                                                                                                                                                          
+                sql += " AND deviceID = ?";
                 sql += " GROUP BY DATE_FORMAT(deviceStatusDate, '%Y-%m-%d %H:00:00')";
                 sql += " ORDER BY hour_bucket;";
 
                 System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps61 = dbcon.prepareStatement(sql);
+                stmt = ps61;
+                ps61.setString(1, String.valueOf((Object) selectedDate));
+                ps61.setString(2, String.valueOf((Object) deviceID));
+                ResultSet rs = ps61.executeQuery();
                 while(rs.next())
                 {
         
@@ -3549,11 +3788,23 @@ public class API
 
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "',fenceMultiplier='" + fenceMultiplier + "',fenceOnValue='" + fenceOnValue + "',fenceLowValue='" + fenceLowValue + "',fenceOffValue='" + fenceOffValue + "'  where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?,fenceMultiplier=?,fenceOnValue=?,fenceLowValue=?,fenceOffValue=?  where deviceID=?";
                        // System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps62 = dbcon.prepareStatement(sql);
+                        stmt = ps62;
+                        ps62.setString(1, String.valueOf((Object) deviceName));
+                        ps62.setString(2, String.valueOf((Object) deviceStatus));
+                        ps62.setString(3, String.valueOf((Object) deviceIP));
+                        ps62.setString(4, String.valueOf((Object) deviceLAT));
+                        ps62.setString(5, String.valueOf((Object) deviceLONG));
+                        ps62.setString(6, String.valueOf((Object) fenceMultiplier));
+                        ps62.setString(7, String.valueOf((Object) fenceOnValue));
+                        ps62.setString(8, String.valueOf((Object) fenceLowValue));
+                        ps62.setString(9, String.valueOf((Object) fenceOffValue));
+                        ps62.setString(10, String.valueOf((Object) deviceID));
+                        result = ps62.executeUpdate();
                         // Should read back the update to confirm success
                                 JSONObject fencedetails = new JSONObject();
                                 fencedetails.put("deviceID", deviceID);
@@ -3597,8 +3848,11 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus from device where deviceID='" + deviceID + "'";
-                ResultSet rs = stmt.executeQuery(sql);
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus from device where deviceID=?";
+                PreparedStatement ps63 = dbcon.prepareStatement(sql);
+                stmt = ps63;
+                ps63.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps63.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -3676,8 +3930,11 @@ public class API
                 String sql;
 
                 sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus,deviceComm,deviceBattery,deviceVersion,deviceUID from device where deviceType = 'Fence'";
-		sql+= " and deviceStatus = '" + state + "'";
-                ResultSet rs = stmt.executeQuery(sql);
+		sql+= " and deviceStatus = ?";
+                PreparedStatement ps64 = dbcon.prepareStatement(sql);
+                stmt = ps64;
+                ps64.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps64.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -3868,11 +4125,22 @@ public class API
                         String troughEmptyHeight = String.valueOf(obj.getInt("troughEmptyHeight"));       
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "',troughOverFlowHeight='" + troughOverFlowHeight + "',troughFullHeight='" + troughFullHeight + "',troughEmptyHeight='" + troughEmptyHeight + "'  where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?,troughOverFlowHeight=?,troughFullHeight=?,troughEmptyHeight=?  where deviceID=?";
                        	System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps65 = dbcon.prepareStatement(sql);
+                        stmt = ps65;
+                        ps65.setString(1, String.valueOf((Object) deviceName));
+                        ps65.setString(2, String.valueOf((Object) deviceStatus));
+                        ps65.setString(3, String.valueOf((Object) deviceIP));
+                        ps65.setString(4, String.valueOf((Object) deviceLAT));
+                        ps65.setString(5, String.valueOf((Object) deviceLONG));
+                        ps65.setString(6, String.valueOf((Object) troughOverFlowHeight));
+                        ps65.setString(7, String.valueOf((Object) troughFullHeight));
+                        ps65.setString(8, String.valueOf((Object) troughEmptyHeight));
+                        ps65.setString(9, String.valueOf((Object) deviceID));
+                        result = ps65.executeUpdate();
                         // Should read back the update to confirm success
                                 JSONObject troughdetails = new JSONObject();
                                 troughdetails.put("deviceID", deviceID);
@@ -3915,9 +4183,12 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName,deviceLevel,deviceMode, availDepth, totalDepth, troughStatus, troughValue, deviceStatusDate, deviceType, deviceIP,loraID,deviceLAT,deviceLONG,troughOverFlowHeight,troughFullHeight,troughEmptyHeight from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceStatus,deviceName,deviceLevel,deviceMode, availDepth, totalDepth, troughStatus, troughValue, deviceStatusDate, deviceType, deviceIP,loraID,deviceLAT,deviceLONG,troughOverFlowHeight,troughFullHeight,troughEmptyHeight from device where deviceID=?";
                // System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps66 = dbcon.prepareStatement(sql);
+                stmt = ps66;
+                ps66.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps66.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -3992,9 +4263,12 @@ public class API
                 String sql;
 
                 sql = "SELECT deviceID,deviceStatus,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,totalDepth,troughOverFlowHeight,troughFullHeight,troughEmptyHeight,troughStatus,troughValue,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID from device where deviceType = 'Trough'";
-		sql+= " and deviceStatus = '" + state + "'";
+		sql+= " and deviceStatus = ?";
                // System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps67 = dbcon.prepareStatement(sql);
+                stmt = ps67;
+                ps67.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps67.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -4160,8 +4434,11 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
                 sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceType = 'Bore'";
-               	sql+= " and deviceStatus = '" + state + "'"; 
-		ResultSet rs = stmt.executeQuery(sql);
+               	sql+= " and deviceStatus = ?"; 
+		PreparedStatement ps68 = dbcon.prepareStatement(sql);
+		stmt = ps68;
+		ps68.setString(1, String.valueOf((Object) state));
+		ResultSet rs = ps68.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");
@@ -4339,8 +4616,11 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceID='" + deviceID + "'";
-                ResultSet rs = stmt.executeQuery(sql);
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceID=?";
+                PreparedStatement ps69 = dbcon.prepareStatement(sql);
+                stmt = ps69;
+                ps69.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps69.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -4438,8 +4718,8 @@ public class API
                 sql += " ELSE 'STOPPED'";
                 sql += " END AS boreState";
                 sql += " FROM XCIS_CENTRAL.bore_history";
-                sql += " WHERE date(deviceStatusDate) = '" + selectedDate + "'";
-                sql += " AND deviceID = '" + deviceID + "'";
+                sql += " WHERE date(deviceStatusDate) = ?";
+                sql += " AND deviceID = ?";
                 sql += " GROUP BY timeStamp";
                 sql += " ORDER BY timeStamp;";
 
@@ -4455,7 +4735,11 @@ public class API
             
                 System.out.println(sql);
                 
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps70 = dbcon.prepareStatement(sql);
+                stmt = ps70;
+                ps70.setString(1, String.valueOf((Object) selectedDate));
+                ps70.setString(2, String.valueOf((Object) deviceID));
+                ResultSet rs = ps70.executeQuery();
                 while(rs.next())
                 {
         
@@ -4526,11 +4810,23 @@ public class API
 			String deviceSensorGap = String.valueOf(obj.getFloat("deviceSensorGap"));
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName='" + deviceName + "',deviceStatus='" + deviceStatus + "',deviceIP='" + deviceIP + "',loraID='";
-                        sql += loraID + "', deviceLAT='"+ deviceLAT + "',deviceLONG='" +deviceLONG + "',totalVolume='" + totalVolume + "',totalDepth='" + totalDepth + "',reserveDepth='" + reserveDepth + "',deviceSensorGap='" + deviceSensorGap + "'   where deviceID='" + deviceID + "'";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
+                        sql += loraID + "', deviceLAT=?,deviceLONG=?,totalVolume=?,totalDepth=?,reserveDepth=?,deviceSensorGap=?   where deviceID=?";
                         System.out.println(sql);
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        PreparedStatement ps71 = dbcon.prepareStatement(sql);
+                        stmt = ps71;
+                        ps71.setString(1, String.valueOf((Object) deviceName));
+                        ps71.setString(2, String.valueOf((Object) deviceStatus));
+                        ps71.setString(3, String.valueOf((Object) deviceIP));
+                        ps71.setString(4, String.valueOf((Object) deviceLAT));
+                        ps71.setString(5, String.valueOf((Object) deviceLONG));
+                        ps71.setString(6, String.valueOf((Object) totalVolume));
+                        ps71.setString(7, String.valueOf((Object) totalDepth));
+                        ps71.setString(8, String.valueOf((Object) reserveDepth));
+                        ps71.setString(9, String.valueOf((Object) deviceSensorGap));
+                        ps71.setString(10, String.valueOf((Object) deviceID));
+                        result = ps71.executeUpdate();
                         // Should read back the update to confirm success
                                 JSONObject tankdetails = new JSONObject();
                                 tankdetails.put("deviceID", deviceID);
@@ -4652,16 +4948,18 @@ public class API
                         String systemMode = obj.getString("systemMode");
                         String lastHeardTime = obj.getString("lastHeardTime");
 			
-                        stmt = dbcon.createStatement();
-                        String sql;
-                        sql = "update sysconfig set propertyName='" + propertyName + "',propertyTown='" + propertyTown + "',propertyOwner='" + propertyOwner + "',softwareVersion='";
-                        sql += softwareVersion + "', networkAddress='"+ networkAddress + "',routerAddress='" + routerAddress;
-			sql += "',propertyLAT='" + propertyLAT + "',propertyLONG='" + propertyLONG;
-			sql += "',networkAddressWifi='" + networkAddressWifi + "',wiredIP='" + wiredIP;
-			sql += "',systemMode='" + systemMode + "',lastHeardTime='" + lastHeardTime +"'";
-                        System.out.println(sql);
+                        PreparedStatement psSys = dbcon.prepareStatement(
+                                "update sysconfig set propertyName=?,propertyTown=?,propertyOwner=?,softwareVersion=?, networkAddress=?,routerAddress=?"
+                                + ",propertyLAT=?,propertyLONG=?,networkAddressWifi=?,wiredIP=?,systemMode=?,lastHeardTime=?");
+                        stmt = psSys;
+                        String[] sysValues = { propertyName, propertyTown, propertyOwner, softwareVersion, networkAddress, routerAddress,
+                                propertyLAT, propertyLONG, networkAddressWifi, wiredIP, systemMode, lastHeardTime };
+                        for (int i = 0; i < sysValues.length; i++)
+                        {
+                                psSys.setString(i + 1, String.valueOf((Object) sysValues[i]));
+                        }
                         int result = -1;
-                        result = stmt.executeUpdate(sql);
+                        result = psSys.executeUpdate();
                         // Should read back the update to confirm success
 			JSONObject sysConfigdetails = new JSONObject();
                         sysConfigdetails.put("propertyName", propertyName);
@@ -4707,9 +5005,12 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
         
-                sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume,deviceSensorGap, deviceStatusDate,deviceStatus from device where deviceID='" + deviceID + "'";
+                sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume,deviceSensorGap, deviceStatusDate,deviceStatus from device where deviceID=?";
                // System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps72 = dbcon.prepareStatement(sql);
+                stmt = ps72;
+                ps72.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps72.executeQuery();
                 while(rs.next())
                 {
                         deviceID = rs.getString("deviceID");
@@ -4786,9 +5087,12 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
                 sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume, deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,deviceStatus,deviceSensorGap from device where deviceType = 'Tank'";
-		sql+= " and deviceStatus = '" + state + "'";
+		sql+= " and deviceStatus = ?";
 		System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps73 = dbcon.prepareStatement(sql);
+                stmt = ps73;
+                ps73.setString(1, String.valueOf((Object) state));
+                ResultSet rs = ps73.executeQuery();
                 while(rs.next())
                 {
                         String deviceID = rs.getString("deviceID");

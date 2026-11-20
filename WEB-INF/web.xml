@@ -7,6 +7,41 @@
 
   <!-- To save as <CATALINA_HOME>\webapps\xcis-api\WEB-INF\web.xml -->
 
+   <!-- Security: every endpoint except login / password reset needs a logged-in
+        session (cookie or "Authorization: Bearer <token>"); user management needs
+        role "admin". See xcispkg.AuthFilter.
+        mode: "enforce" rejects, "log" only logs "AuthFilter WOULD BLOCK ..." lines
+        to catalina.out (use it to find clients that don't log in yet).
+        allowedOrigins: browser origins on other hosts allowed to call the API,
+        comma-separated (e.g. http://localhost:4200 for ng serve). -->
+   <listener>
+      <listener-class>xcispkg.SessionRegistry</listener-class>
+   </listener>
+
+   <filter>
+      <filter-name>AuthFilter</filter-name>
+      <filter-class>xcispkg.AuthFilter</filter-class>
+      <init-param>
+         <param-name>mode</param-name>
+         <param-value>enforce</param-value>
+      </init-param>
+      <init-param>
+         <param-name>allowedOrigins</param-name>
+         <param-value></param-value>
+      </init-param>
+   </filter>
+   <filter-mapping>
+      <filter-name>AuthFilter</filter-name>
+      <url-pattern>/*</url-pattern>
+   </filter-mapping>
+
+   <session-config>
+      <session-timeout>30</session-timeout>
+      <cookie-config>
+         <http-only>true</http-only>
+      </cookie-config>
+   </session-config>
+
    <servlet-mapping>
       <servlet-name>XcisLoginServletRest</servlet-name>
       <url-pattern>/xcisloginrest</url-pattern>

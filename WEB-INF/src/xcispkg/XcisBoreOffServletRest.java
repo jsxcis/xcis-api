@@ -46,7 +46,6 @@ public class XcisBoreOffServletRest extends HttpServlet
     PrintWriter out = response.getWriter();
      
 	//api.getWeatherStnListJSON(out);
-	response.setHeader("Access-Control-Allow-Origin", "*");
 	response.setContentType("application/json");
 	response.setContentType("text/html");
 	response.setStatus(200);

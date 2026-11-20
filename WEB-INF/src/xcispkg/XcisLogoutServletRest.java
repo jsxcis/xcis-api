@@ -19,25 +19,34 @@ public class XcisLogoutServletRest extends HttpServlet
 	public void doGet(HttpServletRequest request, HttpServletResponse response)
                throws IOException, ServletException
 	{
-		System.out.println("XcisLogoutServletRest");
-	
-		String jsonString = IOUtils.toString(request.getInputStream());
-		JSONObject obj = new JSONObject(jsonString);
-		System.out.println(jsonString);
-		String userID = obj.getString("userID");
-		String token = obj.getString("token");
-		System.out.println(userID);
-		System.out.println(token);
-		
-		HttpSession session = request.getSession(false);
+		// The token may come in the JSON body (older clients) or as
+		// "Authorization: Bearer <token>"; otherwise use the session cookie.
+		String token = null;
+		String header = request.getHeader("Authorization");
+		if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7))
+		{
+			token = header.substring(7);
+		}
+		else
+		{
+			String jsonString = IOUtils.toString(request.getInputStream());
+			if (jsonString != null && !jsonString.isBlank())
+			{
+				JSONObject obj = new JSONObject(jsonString);
+				token = obj.optString("token", null);
+			}
+		}
+
+		HttpSession session = SessionRegistry.find(token);
+		if (session == null)
+		{
+			session = request.getSession(false);
+		}
 		if (session != null)
 		{
-			 // There is already a session for this user
-			System.out.println("User has a valid session");
-			
-			//response.setHeader("Access-Control-Allow-Origin", "*");
+			System.out.println("Logout: " + session.getAttribute("user"));
+			session.invalidate();
 			response.setContentType("application/json");
-			response.setContentType("text/html");
 			response.setStatus(200);
 			PrintWriter out = response.getWriter();
 			out.print("{\"message\":{\"text\":\"Logged out\"}}");
@@ -46,10 +55,7 @@ public class XcisLogoutServletRest extends HttpServlet
 		else
 		{
 			// This user does not have a session
-			System.out.println("User does not have a valid session");
-			response.setHeader("Access-Control-Allow-Origin", "*");
 			response.setContentType("application/json");
-			response.setContentType("text/html");
 			response.setStatus(200);
 			PrintWriter out = response.getWriter();
 			out.print("{\"message\":{\"text\":\"No session\"}}");

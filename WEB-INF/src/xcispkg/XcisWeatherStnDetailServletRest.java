@@ -35,7 +35,6 @@ public class XcisWeatherStnDetailServletRest extends HttpServlet
         
 	api.getWeatherStnAllDetailJSON(out,deviceID);
 	api.close();
-	response.setHeader("Access-Control-Allow-Origin", "*");
 	response.setContentType("application/json");
 	response.setContentType("text/html");
 	response.setStatus(200);

@@ -32,14 +32,10 @@ public class DeviceWriter
 	}
 	public DeviceWriter()
 	{
-		loginUser = "xcisdb";
-		loginPassword = "xcisdb1967";
-		loginUrl = "jdbc:mysql://localhost:3306/XCIS_CENTRAL?useSSL=false";
 		try
 		{
-			Class.forName("com.mysql.jdbc.Driver");
                 	//System.out.println("Connecting to database...");
-			dbcon = DriverManager.getConnection(loginUrl,loginUser,loginPassword);
+			dbcon = Db.connect();
 		}
 		catch(Exception e)
         	{
@@ -181,8 +177,11 @@ public class DeviceWriter
 			String deviceIP = null;
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "SELECT deviceIP FROM device where deviceID = '" + deviceID + "'";
-                        ResultSet rs = stmt.executeQuery(sql);
+                        sql = "SELECT deviceIP FROM device where deviceID = ?";
+                        PreparedStatement ps81 = dbcon.prepareStatement(sql);
+                        stmt = ps81;
+                        ps81.setString(1, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps81.executeQuery();
                         while(rs.next())
                         {
                                 deviceIP = rs.getString("deviceIP");

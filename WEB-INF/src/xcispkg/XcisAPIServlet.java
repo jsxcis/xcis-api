@@ -23,7 +23,6 @@ public class XcisAPIServlet extends HttpServlet
         String params = request.getParameter("params");
         //System.out.println("xcisapi got params:" + params);
         
-	response.setHeader("Access-Control-Allow-Origin", "*");		
 	response.setContentType("text/xml");
         PrintWriter out = response.getWriter();
         API api = new API();
