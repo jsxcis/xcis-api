@@ -36,4 +36,12 @@ public class XcisRetrieveNodeSignalStrength extends HttpServlet
     out.flush();
     out.close();
   }
+
+  // The apps send POST requests; without this Tomcat answers 405 Method Not Allowed.
+  @Override
+  public void doPost(HttpServletRequest request, HttpServletResponse response)
+               throws IOException, ServletException
+  {
+    doGet(request, response);
+  }
 }
