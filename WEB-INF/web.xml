@@ -23,7 +23,7 @@
       <filter-class>xcispkg.AuthFilter</filter-class>
       <init-param>
          <param-name>mode</param-name>
-         <param-value>enforce</param-value>
+         <param-value>log</param-value>
       </init-param>
       <init-param>
          <param-name>allowedOrigins</param-name>
@@ -36,7 +36,7 @@
    </filter-mapping>
 
    <session-config>
-      <session-timeout>30</session-timeout>
+      <session-timeout>1440</session-timeout>
       <cookie-config>
          <http-only>true</http-only>
       </cookie-config>
@@ -411,7 +411,16 @@
       <url-pattern>/xcisregisterrest</url-pattern>
    </servlet-mapping>
 
-
+   <!-- XcisRetrieveNodeSignalStrength Servlet -->
+   <servlet>
+      <servlet-name>XcisRetrieveNodeSignalStrength</servlet-name>
+      <servlet-class>xcispkg.XcisRetrieveNodeSignalStrength</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisRetrieveNodeSignalStrength</servlet-name>
+      <url-pattern>/xcisnodesignalstrengthrest</url-pattern>
+   </servlet-mapping>
+   
    <resource-ref>
 	<description>XCIS Database</description>
 	<res-ref-name>jdbc/XCIS_CENTRAL</res-ref-name>

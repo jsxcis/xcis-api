@@ -20,7 +20,7 @@ public class XcisWindSensorDailyHistoryServletRest extends HttpServlet
                throws IOException, ServletException
 	{
    	System.out.println("XcisWindSensorDailyHistoryServletRest");
-    	String jsonString = IOUtils.toString(request.getInputStream());
+    String jsonString = IOUtils.toString(request.getInputStream());
 	JSONObject obj = new JSONObject(jsonString);
 	System.out.println(jsonString);
 	String deviceID = obj.getString("deviceID");

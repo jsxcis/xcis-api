@@ -55,13 +55,7 @@ public final class Db
 	{
 		String p = System.getProperty("xcis.config");
 		if (p == null || p.isBlank()) p = System.getenv("XCIS_CONFIG");
-		if (p == null || p.isBlank())
-		{
-			// Linux is case-sensitive: accept either XCIS_CONFIG.txt or XCIS_CONFIG.TXT.
-			Path lower = Paths.get(DEFAULT_CONFIG);
-			Path upper = Paths.get(DEFAULT_CONFIG.replace(".txt", ".TXT"));
-			return (!Files.exists(lower) && Files.exists(upper)) ? upper : lower;
-		}
+		if (p == null || p.isBlank()) p = DEFAULT_CONFIG;
 		return Paths.get(p);
 	}
 

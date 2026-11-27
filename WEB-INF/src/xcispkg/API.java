@@ -715,6 +715,65 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 String selector;
+                sql = "select cast(avg(lvl) as decimal(5,2)) as averageLevel, "
+                + "timestamp(curdate(), levelTime) as levelDateTime, "
+                + "curdate() as levelDate, "
+                + "levelTime "
+                + "from (select cast(deviceLevel as decimal(10,2)) as lvl, "
+                + "maketime(hour(deviceStatusDate), 0, 0) as levelTime "
+                + "from tank_history "
+                + "where deviceID = ? "
+                + "and deviceStatusDate >= curdate() "
+                + "and deviceStatusDate < curdate() + interval 1 day "
+                + "and deviceLevel regexp '^-?[0-9]+(\\\\.[0-9]+)?$') t "
+                + "group by levelTime order by levelTime asc";
+
+                System.out.println(sql);
+                PreparedStatement ps18 = dbcon.prepareStatement(sql);
+                ps18.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps18.executeQuery();
+                while (rs.next()) {
+                        java.math.BigDecimal averageLevel = rs.getBigDecimal("averageLevel");
+                        java.sql.Timestamp levelDateTime  = rs.getTimestamp("levelDateTime");
+                        java.sql.Date levelDate           = rs.getDate("levelDate");
+                        java.sql.Time levelTime           = rs.getTime("levelTime");
+                        JSONObject tankHistory = new JSONObject();
+                        tankHistory.put("averageLevel",averageLevel);
+                        tankHistory.put("levelDateTime",levelDateTime);
+                        tankHistory.put("levelTime",levelTime);
+                        tankHistory.put("levelDate",levelDate);
+                        tankDailyHistory.put(tankHistory);
+                }
+                JSONObject tankHistory = new JSONObject();
+                tankHistory.put("tankDailyHistory", tankDailyHistory);
+                out.print(tankHistory.toString());
+                System.out.println("Output:");
+		System.out.println(tankHistory.toString());
+                rs.close();
+                stmt.close();
+		return true;
+		}
+		catch(SQLException se)
+                {
+                        //Handle errors for JDBC
+                        se.printStackTrace();
+                        return false;
+                }
+                catch(Exception e)
+                {
+                        //Handle errors for Class.forName
+                        e.printStackTrace();
+			return false;
+                }
+        }
+        public Boolean getTankIntraDayHistoryJSON_old(PrintWriter out, String deviceID, String req)
+        {
+                try
+		{
+                JSONArray tankDailyHistory = new JSONArray();       
+                stmt = dbcon.createStatement();
+        	String sql;
+                String selector;
 
                 sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from tank_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate() order by levelTime asc";
 
@@ -761,7 +820,7 @@ public class API
 			return false;
                 }
         }
-        public Boolean getTankDailyHistoryJSON(PrintWriter out, String deviceID, String req)
+        public Boolean getTankDailyHistoryJSON_old(PrintWriter out, String deviceID, String req)
         {
                 try
 		{
@@ -806,6 +865,99 @@ public class API
 
                 sql = "SELECT averageLevel, levelDate,deviceID from tank_daily_history where deviceID = ? " + selector + " order by levelDate asc limit 365";
                 //System.out.println(sql);
+                PreparedStatement ps3 = dbcon.prepareStatement(sql);
+                stmt = ps3;
+                ps3.setString(1, String.valueOf((Object) deviceID));
+                ResultSet rs = ps3.executeQuery();
+                while(rs.next())
+                {
+                        
+                        deviceID = rs.getString("deviceID");
+                        String averageLevel = rs.getString("averageLevel"); 
+                        String levelDate = rs.getString("levelDate");
+
+                        JSONObject tankHistory = new JSONObject();
+                        
+                        tankHistory.put("deviceID",deviceID);
+                        tankHistory.put("averageLevel",averageLevel);
+                        tankHistory.put("levelDate",levelDate);
+                
+                        tankDailyHistory.put(tankHistory);
+                }
+                JSONObject tankHistory = new JSONObject();
+                tankHistory.put("tankDailyHistory", tankDailyHistory);
+                out.print(tankHistory.toString());
+                //System.out.println("Output:");
+                //System.out.println(tankHistory.toString());
+                rs.close();
+                stmt.close();
+		return true;
+		}
+		catch(SQLException se)
+                {
+                        //Handle errors for JDBC
+                        se.printStackTrace();
+                        return false;
+                }
+                catch(Exception e)
+                {
+                        //Handle errors for Class.forName
+                        e.printStackTrace();
+			return false;
+                }
+
+        }
+         public Boolean getTankDailyHistoryJSON(PrintWriter out, String deviceID, String req)
+        {
+                try
+		{
+                JSONArray tankDailyHistory = new JSONArray();       
+                stmt = dbcon.createStatement();
+        	String sql;
+                // Start date of the period each reading belongs to
+                               // Start date of the period each reading belongs to
+                               // Start of the date range for the selected report
+                String startDate;
+                switch (req) {
+                    case "Weekly":      // this week, starting Monday
+                        startDate = "curdate() - interval weekday(curdate()) day";
+                        break;
+                    case "Monthly":     // this month
+                        startDate = "curdate() - interval (dayofmonth(curdate()) - 1) day";
+                        break;
+                    case "Quarterly":   // this quarter
+                        startDate = "makedate(year(curdate()), 1) + interval (quarter(curdate()) - 1) quarter";
+                        break;
+                    case "Yearly":      // this year
+                        startDate = "makedate(year(curdate()), 1)";
+                        break;
+                    case "AllTime":     // every day on record
+                        startDate = null;
+                        break;
+                    case "Daily":
+                    default:            // today only
+                        startDate = "curdate()";
+                        break;
+                }
+
+                String range = (startDate == null)
+                        ? ""
+                        : " and deviceStatusDate >= " + startDate
+                        + " and deviceStatusDate < curdate() + interval 1 day";
+
+                sql = "select cast(deviceID as char) as deviceID, "
+                    + "cast(cast(avg(lvl) as decimal(5,2)) as char) as averageLevel, "
+                    + "date_format(levelDate, '%Y-%m-%d') as levelDate "
+                    + "from (select deviceID, "
+                    + "cast(deviceLevel as decimal(10,2)) as lvl, "
+                    + "date(deviceStatusDate) as levelDate "
+                    + "from tank_history "
+                    + "where deviceID = ?" + range
+                    + " and deviceLevel regexp '^-?[0-9]+(\\\\.[0-9]+)?$') t "
+                    + "group by deviceID, t.levelDate "
+                    + "order by t.levelDate asc";
+                        
+                System.out.println(sql);
                 PreparedStatement ps3 = dbcon.prepareStatement(sql);
                 stmt = ps3;
                 ps3.setString(1, String.valueOf((Object) deviceID));
@@ -1153,8 +1305,14 @@ public class API
                 JSONObject tankdetails = new JSONObject();
 
                 // tankDailyAverage
-                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankDailyAverage from tank_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate()";
-                //System.out.println(sql);
+                //sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankDailyAverage from tank_hourly_history where deviceID = ? and cast(levelDate as DATE) = curdate()";
+                sql = "select cast(avg(cast(deviceLevel as decimal(10,2))) as decimal(5,2)) as tankDailyAverage "
+                + "from tank_history "
+                + "where deviceID = ? "
+                + "and deviceStatusDate >= curdate() "
+                + "and deviceStatusDate < curdate() + interval 1 day "
+                + "and deviceLevel regexp '^-?[0-9]+(\\\\.[0-9]+)?$'";
+                System.out.println(sql);
                 PreparedStatement ps18 = dbcon.prepareStatement(sql);
                 stmt = ps18;
                 ps18.setString(1, String.valueOf((Object) deviceID));
@@ -1168,7 +1326,13 @@ public class API
                 }
 
                 // tankWeeklyAverage
-                sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankWeeklyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
+                //sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankWeeklyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (week(cast(levelDate as DATE)) = week(CURDATE()))";
+                sql = "select cast(avg(cast(deviceLevel as decimal(10,2))) as decimal(5,2)) as tankWeeklyAverage "
+                + "from tank_history "
+                + "where deviceID = ? "
+                + "and deviceStatusDate >= curdate() - interval 6 day "
+                + "and deviceStatusDate < curdate() + interval 1 day "
+                + "and deviceLevel regexp '^-?[0-9]+(\\\\.[0-9]+)?$'";
                 //System.out.println(sql);
                 PreparedStatement ps19 = dbcon.prepareStatement(sql);
                 stmt = ps19;
@@ -1181,7 +1345,7 @@ public class API
                         tankdetails.put("tankWeeklyAverage",tankWeeklyAverage);
                 }
                  // tankMonthlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as tankMonthlyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (month(cast(levelDate as DATE)) = month(CURDATE()))";
+                 sql = "select CAST(avg(deviceLevel) as DECIMAL(5,2)) as tankMonthlyAverage from tank_history where deviceID = ? and (year(cast(deviceStatusDate as DATE)) = year(curdate())) and (month(cast(deviceStatusDate as DATE)) = month(CURDATE()))";
                  //System.out.println(sql);
                  PreparedStatement ps20 = dbcon.prepareStatement(sql);
                  stmt = ps20;
@@ -1194,7 +1358,7 @@ public class API
                         tankdetails.put("tankMonthlyAverage",tankMonthlyAverage);
                  }
                  // tankQuarterlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankQuarterlyAverage from tank_daily_history where deviceID = ? and (year(cast(levelDate as DATE)) = year(curdate())) and (quarter(cast(levelDate as DATE)) = quarter(CURDATE()))";
+                 sql = "select CAST(avg(deviceLevel) as DECIMAL(5,2)) as  tankQuarterlyAverage from tank_history where deviceID = ? and (year(cast(deviceStatusDate as DATE)) = year(curdate())) and (quarter(cast(deviceStatusDate as DATE)) = quarter(CURDATE()))";
                  //System.out.println(sql);
                  PreparedStatement ps21 = dbcon.prepareStatement(sql);
                  stmt = ps21;
@@ -1207,7 +1371,7 @@ public class API
                         tankdetails.put("tankQuarterlyAverage",tankQuarterlyAverage);
                  }
                  // tankYearlyAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankYearlyAverage from tank_daily_history where deviceID = ? and year(cast(levelDate as DATE)) = year(CURDATE())";
+                 sql = "select CAST(avg(deviceLevel) as DECIMAL(5,2)) as  tankYearlyAverage from tank_history where deviceID = ? and year(cast(deviceStatusDate as DATE)) = year(CURDATE())";
                  //System.out.println(sql);
                  PreparedStatement ps22 = dbcon.prepareStatement(sql);
                  stmt = ps22;
@@ -1220,7 +1384,7 @@ public class API
                         tankdetails.put("tankYearlyAverage",tankYearlyAverage);
                  }
                  // tankAllTimeAverage
-                 sql = "select CAST(avg(averageLevel) as DECIMAL(5,2)) as  tankAllTimeAverage from tank_daily_history where deviceID = ?";
+                 sql = "select CAST(avg(deviceLevel) as DECIMAL(5,2)) as  tankAllTimeAverage from tank_history where deviceID = ?";
                  //System.out.println(sql);
                  PreparedStatement ps23 = dbcon.prepareStatement(sql);
                  stmt = ps23;
@@ -1825,7 +1989,11 @@ public class API
                         JSONArray userData = new JSONArray();
                         stmt = dbcon.createStatement();
                         String sql;
-                        sql = "INSERT INTO user (userID, userName, email, password_hash, role) VALUES (?, ?, ?,?, ?)";
+			// gateway_hash should be set to the name of the gateway so we know which gateway this user is assigned to.
+			String gatewayHash = "NOTSET";
+			// gatewayName should be set to the name of the gateway so we know which gateway this user is assigned to.
+			String gatewayName = "NOTSET";
+                        sql = "INSERT INTO user (userID, userName, email, password_hash, role,gateway_hash,gatewayName) VALUES (?, ?, ?,?, ?,?,?)";
                         System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps40 = dbcon.prepareStatement(sql);
@@ -1835,6 +2003,8 @@ public class API
                         ps40.setString(3, String.valueOf((Object) userEmail));
                         ps40.setString(4, String.valueOf((Object) hash));
                         ps40.setString(5, String.valueOf((Object) userRole));
+                        ps40.setString(6, String.valueOf((Object) gatewayHash));
+                        ps40.setString(7, String.valueOf((Object) gatewayName));
                         result = ps40.executeUpdate();
                         //Should read back the update to confirm success
                         JSONObject userDetails = new JSONObject();
@@ -2149,6 +2319,51 @@ public class API
                 {
                         se.printStackTrace();
                 }
+        }
+        public Boolean getNodeSignalStrengthJSON(PrintWriter out, String deviceID)
+        {
+                try
+                {
+                        JSONArray nodeSignalData = new JSONArray();
+                        stmt = dbcon.createStatement();
+                        String sql = "SELECT id, deviceID, snr, rssi, hops, received_at "
+                        + "FROM node_signal_strength "
+                        + "WHERE deviceID = ? "
+                        + "ORDER BY received_at DESC, id DESC "
+                        + "LIMIT 1";
+                        PreparedStatement ps = dbcon.prepareStatement(sql);
+                        stmt = ps;
+                        ps.setString(1, String.valueOf((Object) deviceID));
+                        ResultSet rs = ps.executeQuery();
+                        
+                        while(rs.next())
+                        {
+                                deviceID = rs.getString("deviceID");
+                                Integer snr = rs.getObject("snr",Integer.class);
+                                Integer rssi = rs.getObject("rssi",Integer.class);
+                                Integer hops = rs.getObject("hops",Integer.class);
+                                String receivedAt = rs.getString("received_at");
+
+                                JSONObject nodeSignalDetails = new JSONObject();
+                                nodeSignalDetails.put("deviceID", deviceID);
+                                nodeSignalDetails.put("snr", snr != null ? snr : JSONObject.NULL);
+                                nodeSignalDetails.put("rssi", rssi != null ? rssi : JSONObject.NULL);
+                                nodeSignalDetails.put("hops", hops != null ? hops : JSONObject.NULL);
+                                nodeSignalDetails.put("received_at", receivedAt);
+
+                                nodeSignalData.put(nodeSignalDetails);
+                        }
+                        JSONObject signalData = new JSONObject();
+                        signalData.put("nodeSignalData", nodeSignalData);
+                        out.print(signalData.toString());
+                        rs.close();
+                        stmt.close();
+                }
+                catch(SQLException se)
+                {
+                        se.printStackTrace();
+                }
+                return true;
         }
         public Boolean getRainGaugeSettingsJSON(PrintWriter out, String deviceID, String req)
 	{
