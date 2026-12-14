@@ -48,7 +48,20 @@ public class XcisUserServletRest extends HttpServlet
             String userEmail = obj.getString("email");
             String userPassword = obj.getString("password");
             String userRole = obj.getString("role");
-            api.addUser(out,state,userID,userName,userEmail,userPassword,userRole);
+            String mobile = obj.getString("mobile");
+            api.addUser(out,state,userID,userName,userEmail,userPassword,userRole,mobile);
+        }
+        if (req.equals("update"))
+        {
+            System.out.println("Updating user");
+            String userID = obj.getString("userID");
+            String userName = obj.getString("userName");
+            String userEmail = obj.getString("email");
+            String mobile = obj.getString("mobile");
+            String userRole = obj.getString("role");
+            String userPassword = obj.getString("password");
+            api.updateUser(out,state,userID,userName,userEmail,userRole,userPassword,mobile);
+            System.out.println("Update request sent for userID: " + userID);
         }
         if (req.equals("delete"))
         {
@@ -92,4 +105,4 @@ public class XcisUserServletRest extends HttpServlet
       	}
       	return (result.toString());
    	}
-}
+} 

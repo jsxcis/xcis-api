@@ -51,7 +51,8 @@ public class AuthFilter implements Filter
 	));
 
 	private static final String REGISTER_PATH = "/xcisregisterrest";
-	private static final int SESSION_TIMEOUT_SECONDS = 30 * 60;
+	/** Used only if web.xml has no session-timeout; matches web.xml's 1440 minutes. */
+	private static final int DEFAULT_SESSION_TIMEOUT_MINUTES = 24 * 60;
 
 	private boolean enforce = true;
 	private Set<String> allowedOrigins = new HashSet<>();
@@ -140,9 +141,12 @@ public class AuthFilter implements Filter
 			if (session != null)
 			{
 				// Token requests don't refresh the session's last-access time the way
-				// cookie requests do, so extend the timeout to keep it sliding.
+				// cookie requests do, so extend the timeout to keep it sliding. Uses the
+				// same timeout as cookie sessions (web.xml session-timeout).
+				int timeoutMinutes = request.getServletContext().getSessionTimeout();
+				if (timeoutMinutes <= 0) timeoutMinutes = DEFAULT_SESSION_TIMEOUT_MINUTES;
 				long idleSeconds = (System.currentTimeMillis() - session.getLastAccessedTime()) / 1000;
-				session.setMaxInactiveInterval((int) Math.min(Integer.MAX_VALUE, idleSeconds + SESSION_TIMEOUT_SECONDS));
+				session.setMaxInactiveInterval((int) Math.min(Integer.MAX_VALUE, idleSeconds + timeoutMinutes * 60L));
 			}
 			return session;
 		}

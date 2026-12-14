@@ -18,6 +18,13 @@
       <listener-class>xcispkg.SessionRegistry</listener-class>
    </listener>
 
+   <!-- Emails users when device readings cross their notification rules (see
+        xcispkg.NotificationService). XCIS_CONFIG.txt: NOTIFY_ENABLED=false turns it off,
+        NOTIFY_INTERVAL_SECONDS sets how often it checks (default 60). -->
+   <listener>
+      <listener-class>xcispkg.NotificationScheduler</listener-class>
+   </listener>
+
    <filter>
       <filter-name>AuthFilter</filter-name>
       <filter-class>xcispkg.AuthFilter</filter-class>
@@ -430,6 +437,57 @@
    <servlet-mapping>
       <servlet-name>XcisRetrieveNodeSignalStrength</servlet-name>
       <url-pattern>/xcisnodesignalstrengthrest</url-pattern>
+   </servlet-mapping>
+
+   <!-- Mesh routing table snapshots recorded by xcismeshserver -->
+   <servlet>
+      <servlet-name>XcisMeshRouteServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisMeshRouteServletRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisMeshRouteServletRest</servlet-name>
+      <url-pattern>/xcismeshrouterest</url-pattern>
+   </servlet-mapping>
+
+   <!-- Gauge AI chat (calls the Claude API; needs ANTHROPIC_API_KEY in Tomcat's environment) -->
+   <servlet>
+      <servlet-name>XcisGaugeAiRest</servlet-name>
+      <servlet-class>xcispkg.XcisGaugeAiRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisGaugeAiRest</servlet-name>
+      <url-pattern>/xcisgaugeairest</url-pattern>
+   </servlet-mapping>
+
+   <!-- Notification rules (e.g. email when a tank level drops below a %), their email log,
+        and a test email. JSON body with "req": metrics|list|get|save|delete|log|test|check.
+        See xcispkg.XcisNotificationServletRest. Tables: WEB-INF/sql/notifications.sql -->
+   <servlet>
+      <servlet-name>XcisNotificationServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisNotificationServletRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisNotificationServletRest</servlet-name>
+      <url-pattern>/xcisnotificationrest</url-pattern>
+   </servlet-mapping>
+
+    <!-- Pi 5 hardware status as JSON (from WEB-INF/lib/pi5-hwinfo-1.0.0.jar; `make pi5hw-jar`).
+        GET /xcispi5hwrest                    everything
+        GET /xcispi5hwrest/temperature        one section; or ?section=temperature; add &pretty to indent
+        Sections: board cpu cpuusage load temperature throttling memory disks blockdevices network fan power warnings
+        Tomcat's user must be in the "video" group for throttling, clocks and PMIC power (vcgencmd).
+        Read-only, no login of its own: AuthFilter above protects it once mode is "enforce". -->
+   <servlet>
+      <servlet-name>Pi5HardwareServlet</servlet-name>
+      <servlet-class>au.com.xcis.pi5hw.servlet.Pi5HardwareServlet</servlet-class>
+      <init-param>
+         <param-name>cacheSeconds</param-name>
+         <param-value>2</param-value>
+      </init-param>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>Pi5HardwareServlet</servlet-name>
+      <url-pattern>/xcispi5hwrest/*</url-pattern>
    </servlet-mapping>
    
    <resource-ref>

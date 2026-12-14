@@ -25,6 +25,9 @@ public class XcisRainGaugeDailyHistoryServletRest extends HttpServlet
 	//System.out.println(jsonString);
 	String deviceID = obj.getString("deviceID");
 	String req = obj.getString("req");
+	// Only sent for a range request, so default to empty when missing.
+	String fromDate = obj.optString("fromDate", "");
+	String toDate = obj.optString("toDate", "");
 	//System.out.println(deviceID);
 	//System.out.println(req);
     
@@ -36,7 +39,7 @@ public class XcisRainGaugeDailyHistoryServletRest extends HttpServlet
 	}
 	else
 	{
-		api.getRainGaugeDailyHistoryJSON(out,deviceID,req);
+		api.getRainGaugeDailyHistoryJSON(out,deviceID,req,fromDate,toDate);
 	}
 	api.close();
 	response.setContentType("application/json");

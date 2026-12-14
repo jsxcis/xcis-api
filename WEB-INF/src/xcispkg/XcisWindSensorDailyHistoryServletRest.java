@@ -25,7 +25,10 @@ public class XcisWindSensorDailyHistoryServletRest extends HttpServlet
 	System.out.println(jsonString);
 	String deviceID = obj.getString("deviceID");
 	String req = obj.getString("req");
-	String selectedDate = obj.getString("selectedDate");
+	String selectedDate = obj.optString("selectedDate", "");
+	// Only used by the Range_ requests; default to empty when not sent.
+	String fromDate = obj.optString("fromDate", "");
+	String toDate = obj.optString("toDate", "");
 	System.out.println(deviceID);
 	System.out.println(req);
     
@@ -33,31 +36,39 @@ public class XcisWindSensorDailyHistoryServletRest extends HttpServlet
 	API api = new API();
 	if (req.equals("Daily_Speed_Time"))
 	{
-		api.getWindSensorIntraDayHistoryJSON(out,deviceID,req, selectedDate);
+		api.getWindSensorIntraDayHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
 	}
 	else if (req.equals("Daily_Speed_Direction"))
 	{
-		api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate);
+		api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
 	}
 	else if (req.equals("Daily_Speed_Direction_Weekly"))
         {
-                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate);
+                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
         }
         else if (req.equals("Daily_Speed_Direction_Monthly"))
         {
-                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate);
+                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
         }
         else if (req.equals("Daily_Speed_Direction_Quarterly"))
         {
-                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate);
+                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
         }
         else if (req.equals("Daily_Speed_Direction_Yearly"))
         {
-                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,	selectedDate);
+                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
         }
         else if (req.equals("Daily_Speed_Direction_AllTime"))
         {
-                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,	selectedDate);
+                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
+        }
+        else if (req.equalsIgnoreCase("Range_Speed_Time"))
+        {
+                api.getWindSensorIntraDayHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
+        }
+        else if (req.equalsIgnoreCase("Range_Speed_Direction"))
+        {
+                api.getWindSensorDirectionHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
         }
 	api.close();
 	response.setContentType("application/json");

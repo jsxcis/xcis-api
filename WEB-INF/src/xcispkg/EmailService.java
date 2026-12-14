@@ -80,6 +80,37 @@ public class EmailService {
 }
 
     /**
+     * Sends a plain-text email using the same SMTP settings as the password reset
+     * (SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM from bin/setenv.sh).
+     * Used by notifications. Times out after 20 seconds instead of hanging the caller.
+     */
+    public void sendEmail(String toEmail, String subject, String body) throws MessagingException {
+        if (host == null || host.isBlank() || fromAddress == null || fromAddress.isBlank()) {
+            throw new MessagingException("SMTP_HOST / MAIL_FROM are not set in Tomcat's environment (bin/setenv.sh)");
+        }
+        Properties props = new Properties();
+        props.put("mail.smtp.host", host);
+        props.put("mail.smtp.port", port == null || port.isBlank() ? "587" : port);
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.starttls.enable", "true");
+        props.put("mail.smtp.connectiontimeout", "20000");
+        props.put("mail.smtp.timeout", "20000");
+        props.put("mail.smtp.writetimeout", "20000");
+
+        Session session = Session.getInstance(props);
+        MimeMessage message = new MimeMessage(session);
+        message.setFrom(new InternetAddress(fromAddress));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toEmail));
+        message.setSubject(subject, "UTF-8");
+        message.setText(body, "UTF-8");
+
+        try (Transport transport = session.getTransport("smtp")) {
+            transport.connect(host, username, password);
+            transport.sendMessage(message, message.getAllRecipients());
+        }
+        System.out.println("Email sent to " + toEmail + ": " + subject);
+    }
+     /**
      * Sends a short text email with one CSV attachment, using the same SMTP
      * settings as the password reset email. Throws RuntimeException on failure.
      */
@@ -121,6 +152,7 @@ public class EmailService {
             throw new RuntimeException("Failed to send CSV email", e);
         }
     }
+
 
 /*
     NOT WORKING - USE PASSWORD-BASED SMTP AUTH INSTEAD, TOKEN worked

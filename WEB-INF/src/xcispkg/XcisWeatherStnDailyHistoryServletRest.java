@@ -26,15 +26,20 @@ public class XcisWeatherStnDailyHistoryServletRest extends HttpServlet
 	String deviceID = obj.getString("deviceID");
 	String req = obj.getString("req");
 	String selectedDate = obj.getString("selectedDate");
+	String fromDate = obj.getString("fromDate");
+	String toDate = obj.getString("toDate");
+	System.out.println(req);
+	System.out.println(fromDate);
+	System.out.println(toDate);
 	//System.out.println(deviceID);
 	//System.out.println(req);
 	
     
     PrintWriter out = response.getWriter();
 	API api = new API();
-	if (req.equals("Daily"))
+	if (req.equalsIgnoreCase("Daily") || req.equalsIgnoreCase("Range"))
 	{
-		api.getWeatherStnIntraDayHistoryJSON(out,deviceID,req,selectedDate);
+		api.getWeatherStnIntraDayHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
 	}
 	else
 	{

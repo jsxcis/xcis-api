@@ -25,15 +25,18 @@ public class XcisTroughDailyHistoryServletRest extends HttpServlet
 	//System.out.println(jsonString);
 	String deviceID = obj.getString("deviceID");
 	String req = obj.getString("req");
-	String selectedDate = obj.getString("selectedDate");
+	String selectedDate = obj.optString("selectedDate", "");
+	// Used by the range request; default to empty when not sent.
+	String fromDate = obj.optString("fromDate", "");
+	String toDate = obj.optString("toDate", "");
 	//System.out.println(deviceID);
 	//System.out.println(req);
     
     PrintWriter out = response.getWriter();
 	API api = new API();
-	if (req.equals("Daily"))
+	if (req.equalsIgnoreCase("Daily") || req.equalsIgnoreCase("Range"))
 	{
-		api.getTroughIntraDayHistoryJSON(out,deviceID,req,selectedDate);
+		api.getTroughIntraDayHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
 	}
 	else
 	{

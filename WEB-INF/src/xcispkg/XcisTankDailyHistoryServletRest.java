@@ -25,6 +25,10 @@ public class XcisTankDailyHistoryServletRest extends HttpServlet
 	System.out.println(jsonString);
 	String deviceID = obj.getString("deviceID");
 	String req = obj.getString("req");
+	String fromDate = obj.getString("fromDate");
+	String toDate = obj.getString("toDate");
+	System.out.println(fromDate);
+	System.out.println(toDate);
 	System.out.println(deviceID);
 	System.out.println(req);
     
@@ -33,6 +37,10 @@ public class XcisTankDailyHistoryServletRest extends HttpServlet
 	if (req.equals("Daily"))
 	{
 		api.getTankIntraDayHistoryJSON(out,deviceID,req);
+	}
+	else if (req.equals("range"))
+	{
+		api.getTankRangeHistoryJSON(out,deviceID,req,fromDate,toDate);
 	}
 	else
 	{

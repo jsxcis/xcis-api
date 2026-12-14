@@ -10,6 +10,7 @@ import jakarta.servlet.http.*;
 import java.util.*;
 import org.json.*;
 import org.apache.commons.io.IOUtils;
+import java.time.LocalDate;
 
 import org.w3c.dom.Document;
 
@@ -182,7 +183,7 @@ public class API
 			return false;
                 }
 	}
-        public Boolean getTroughIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate)
+        public Boolean getTroughIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate, String fromDate, String toDate)
         {
                 try
 		{
@@ -192,14 +193,30 @@ public class API
                 String selector;
 
                 //sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = '" + deviceID + "' and cast(levelDate as DATE) = curdate() order by levelTime asc";
-                sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = ? and cast(levelDate as DATE) = ? order by levelTime asc";
-
+                // Range: every hour of every day from fromDate to toDate ("yyyy-MM-dd"), both days included in full.
+                boolean isRange = "Range".equalsIgnoreCase(req);
+                if (isRange)
+                {
+                        sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = ? and levelDate >= ? and levelDate < ? + interval 1 day order by levelDateTime asc";
+                }
+                else
+                {
+                        sql = "select averageLevel,cast(levelDate as TIME) as levelTime,cast(levelDate as DATE) as levelDate, levelDate as levelDateTime  from trough_hourly_history where deviceID = ? and cast(levelDate as DATE) = ? order by levelTime asc";
+                }
 
                 System.out.println(sql);
                 PreparedStatement ps1 = dbcon.prepareStatement(sql);
                 stmt = ps1;
                 ps1.setString(1, String.valueOf((Object) deviceID));
-                ps1.setString(2, String.valueOf((Object) selectedDate));
+                if (isRange)
+                {
+                        ps1.setDate(2, java.sql.Date.valueOf(fromDate));
+                        ps1.setDate(3, java.sql.Date.valueOf(toDate));
+                }
+                else
+                {
+                        ps1.setString(2, String.valueOf((Object) selectedDate));
+                }
                 ResultSet rs = ps1.executeQuery();
                 while(rs.next())
                 {
@@ -218,7 +235,7 @@ public class API
                         troughDailyHistory.put(troughHistory);
                 }
                 JSONObject troughHistory = new JSONObject();
-                troughHistory.put("troughDailyHistory", troughDailyHistory);
+                troughHistory.put(isRange ? "troughRangeHistory" : "troughDailyHistory", troughDailyHistory);
                 out.print(troughHistory.toString());
                 //System.out.println("Output:");
                 //System.out.println(rainGaugeHistory.toString());
@@ -1000,6 +1017,80 @@ public class API
                 }
 
         }
+        public Boolean getTankRangeHistoryJSON(PrintWriter out, String deviceID, String req, String fromDate, String toDate)
+        {
+                System.out.println("getTankRangeHistoryJSON");
+                System.out.println("deviceID: " + deviceID);
+                System.out.println("fromDate: " + fromDate);
+                System.out.println("toDate: " + toDate);
+                try
+		{
+                JSONArray tankRangeHistory = new JSONArray();       
+                stmt = dbcon.createStatement();
+        	String sql;
+                // fromDate / toDate come in as "yyyy-MM-dd" strings, e.g. from request params
+                LocalDate from = LocalDate.parse(fromDate);
+                LocalDate to   = LocalDate.parse(toDate);
+
+                if (to.isBefore(from)) {          // swap if the user entered them backwards
+                        LocalDate tmp = from; from = to; to = tmp;
+                }
+
+                sql = "with recursive days as ( "
+                + "  select cast(? as date) as d "
+                + "  union all "
+                + "  select d + interval 1 day from days where d < ? "
+                + ") "
+                + "select date_format(days.d, '%Y-%m-%d') as levelDate, "
+                + "cast(cast(t.avgLvl as decimal(5,2)) as char) as averageLevel "
+                + "from days "
+                + "left join (select date(deviceStatusDate) as levelDate, "
+                + "           avg(cast(deviceLevel as decimal(10,2))) as avgLvl "
+                + "           from tank_history "
+                + "           where deviceID = ? "
+                + "           and deviceStatusDate >= ? "
+                + "           and deviceStatusDate < ? + interval 1 day "
+                + "           and deviceLevel regexp '^-?[0-9]+(\\\\.[0-9]+)?$' "
+                + "           group by date(deviceStatusDate)) t "
+                + "on t.levelDate = days.d "
+                + "order by days.d asc";
+             
+                PreparedStatement ps = dbcon.prepareStatement(sql);
+                stmt = ps;
+                ps.setString(1, String.valueOf((Object) from));
+                ps.setString(2, String.valueOf((Object) to));
+                ps.setString(3, String.valueOf((Object) deviceID));
+                ps.setString(4, String.valueOf((Object) from));
+                ps.setString(5, String.valueOf((Object) to));
+                ResultSet rs = ps.executeQuery();
+                while(rs.next())
+                {
+                        String averageLevel = rs.getString("averageLevel"); 
+                        String levelDate = rs.getString("levelDate");
+
+                        JSONObject tankHistory = new JSONObject();
+                        tankHistory.put("averageLevel",averageLevel);
+                        tankHistory.put("levelDate",levelDate);
+                        tankRangeHistory.put(tankHistory);
+                }
+                JSONObject tankHistory = new JSONObject();
+                tankHistory.put("tankRangeHistory", tankRangeHistory);
+                out.print(tankHistory.toString());
+                rs.close();
+                stmt.close();
+		return true;
+		}
+		catch(SQLException se)
+                {
+                        se.printStackTrace();
+                        return false;
+                }
+                catch(Exception e)
+                {
+                        e.printStackTrace();
+			return false;
+                }
+        }
         public Boolean getFlowMeterIntraDayHistoryJSON(PrintWriter out, String deviceID, String req)
         {
                 try
@@ -1204,7 +1295,7 @@ public class API
 
 
         }
-        public Boolean getRainGaugeDailyHistoryJSON(PrintWriter out, String deviceID, String req)
+        public Boolean getRainGaugeDailyHistoryJSON(PrintWriter out, String deviceID, String req, String fromDate, String toDate)
         {
                 try
 		{
@@ -1245,13 +1336,24 @@ public class API
                  {
                          selector = " and rainDate = CURDATE()";
                  }
+                // Range: every day from fromDate to toDate ("yyyy-MM-dd"), both days included.
+                boolean isRange = "Range".equalsIgnoreCase(req);
+                if (isRange)
+                {
+                        selector = " and rainDate >= ? and rainDate < ? + interval 1 day";
+                }
 
-
-                sql = "SELECT deviceID,deviceName, deviceType,loraID,rainDailyMM,rainDate from rain_daily_history where deviceID = ? " + selector + " order by rainDate asc limit 365";
+                // No 365 limit for a range, or a range longer than a year would lose its last days.
+                sql = "SELECT deviceID,deviceName, deviceType,loraID,rainDailyMM,rainDate from rain_daily_history where deviceID = ? " + selector + " order by rainDate asc" + (isRange ? "" : " limit 365");
                 //System.out.println(sql);
                 PreparedStatement ps5 = dbcon.prepareStatement(sql);
                 stmt = ps5;
                 ps5.setString(1, String.valueOf((Object) deviceID));
+                if (isRange)
+                {
+                        ps5.setDate(2, java.sql.Date.valueOf(fromDate));
+                        ps5.setDate(3, java.sql.Date.valueOf(toDate));
+                }
                 ResultSet rs = ps5.executeQuery();
                 while(rs.next())
                 {
@@ -1969,7 +2071,7 @@ public class API
                 }
 
 	}
-        public Boolean addUser(PrintWriter out, String state, String userID, String userName, String userEmail, String userPassword, String userRole)
+        public Boolean addUser(PrintWriter out, String state, String userID, String userName, String userEmail, String userPassword, String userRole, String mobile)
         {
                 System.out.print("addUser:");
                 System.out.println(userID);
@@ -1993,7 +2095,7 @@ public class API
 			String gatewayHash = "NOTSET";
 			// gatewayName should be set to the name of the gateway so we know which gateway this user is assigned to.
 			String gatewayName = "NOTSET";
-                        sql = "INSERT INTO user (userID, userName, email, password_hash, role,gateway_hash,gatewayName) VALUES (?, ?, ?,?, ?,?,?)";
+                        sql = "INSERT INTO user (userID, userName, email, password_hash, role,gateway_hash,gatewayName,mobile) VALUES (?, ?, ?,?, ?,?,?,?)";
                         System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps40 = dbcon.prepareStatement(sql);
@@ -2005,6 +2107,88 @@ public class API
                         ps40.setString(5, String.valueOf((Object) userRole));
                         ps40.setString(6, String.valueOf((Object) gatewayHash));
                         ps40.setString(7, String.valueOf((Object) gatewayName));
+                        ps40.setString(8, String.valueOf((Object) mobile));
+                        result = ps40.executeUpdate();
+                        //Should read back the update to confirm success
+                        JSONObject userDetails = new JSONObject();
+                        userDetails.put("userID", userID);
+                        userData.put(userDetails);
+                        JSONObject users = new JSONObject();
+                        users.put("userData", userData);
+                        out.print(users.toString());
+                        stmt.close();
+                        return true;
+                }
+                catch(SQLException se)
+                {
+                        //Handle errors for JDBC
+                        se.printStackTrace();
+                        return false;
+                }
+                catch(Exception e)
+                {
+                        //Handle errors for Class.forName
+                        e.printStackTrace();
+                        return false;
+                }
+        }
+        public Boolean updateUser(PrintWriter out, String state, String userID, String userName, String userEmail, String userRole, String userPassword, String mobile)
+        {
+                System.out.print("updateUser:");
+                System.out.println(userID);     
+                System.out.println(userName);
+                System.out.println(userEmail);
+                System.out.println(userRole);
+                System.out.println(mobile);
+                System.out.println(userPassword);
+                
+                String sql;
+
+                if (userPassword != null && !userPassword.isEmpty())
+                {
+                        String hash;
+                        char[] pw = userPassword.toCharArray();
+                        try
+                        {
+                                hash = PasswordHasher.hash(pw);
+                                userPassword = hash;
+                                // (removed: logged the password hash)
+                        }
+                        finally{
+                                Arrays.fill(pw, '0');
+                        }
+                        sql = "update user set userName=?, email=?, role=?, mobile=?, password_hash=? where userID=?";
+                }
+                else
+                {
+                        sql = "update user set userName=?, email=?, role=?, mobile=? where userID=?";
+                }
+
+
+                try
+                {
+                        JSONArray userData = new JSONArray();
+                        stmt = dbcon.createStatement();
+                        System.out.println(sql);
+                        int result = -1;
+                        PreparedStatement ps40 = dbcon.prepareStatement(sql);
+                        stmt = ps40;
+                        ps40.setString(1, userName);
+                        ps40.setString(2, userEmail);
+                        ps40.setString(3, userRole);
+                        ps40.setString(4, mobile);
+                        if (userPassword != null && !userPassword.isEmpty())
+                        {
+                                ps40.setString(5, userPassword);
+                                ps40.setString(6, userID);
+                                System.out.println("Executing update with: " + userName + ", " + userEmail + ", " + userRole + ", " + mobile + ", " + userPassword + ", " + userID);
+                        }
+                        else
+                        {
+                                ps40.setString(5, userID);
+                                System.out.println("Executing update with: " + userName + ", " + userEmail + ", " + userRole + ", " + mobile + ", " + userID);
+                        }
+                        System.out.println("Prepared statement: " + ps40.toString());
                         result = ps40.executeUpdate();
                         //Should read back the update to confirm success
                         JSONObject userDetails = new JSONObject();
@@ -2364,6 +2548,101 @@ public class API
                         se.printStackTrace();
                 }
                 return true;
+        }
+         // Mesh routing table recorded by xcismeshserver (tables mesh_route_snapshot and mesh_route).
+        // snapshotID null or <= 0 returns the latest snapshot. Writes:
+        // {"snapshot": {id, taken, gateway, route_count} or null,
+        //  "meshRoutes": [{destination, next_hop, state, state_name, direct,
+        //                  destination_deviceID, destination_name, next_hop_name}, ...]}
+        public Boolean getMeshRoutesJSON(PrintWriter out, Integer snapshotID)
+        {
+                JSONObject result = new JSONObject();
+                JSONArray meshRoutes = new JSONArray();
+                result.put("snapshot", JSONObject.NULL);
+                result.put("meshRoutes", meshRoutes);
+                try
+                {
+                        String snapSql = (snapshotID != null && snapshotID > 0)
+                                ? "SELECT id, taken, gateway, route_count FROM mesh_route_snapshot WHERE id = ?"
+                                : "SELECT id, taken, gateway, route_count FROM mesh_route_snapshot ORDER BY id DESC LIMIT 1";
+                        int id = -1;
+                        try (PreparedStatement ps = dbcon.prepareStatement(snapSql))
+                        {
+                                if (snapshotID != null && snapshotID > 0) ps.setInt(1, snapshotID);
+                                try (ResultSet rs = ps.executeQuery())
+                                {
+                                        if (rs.next())
+                                        {
+                                                id = rs.getInt("id");
+                                                JSONObject snapshot = new JSONObject();
+                                                snapshot.put("id", id);
+                                                snapshot.put("taken", rs.getString("taken"));
+                                                snapshot.put("gateway", rs.getInt("gateway"));
+                                                snapshot.put("route_count", rs.getInt("route_count"));
+                                                result.put("snapshot", snapshot);
+                                        }
+                                }
+                        }
+                        if (id > 0)
+                        {
+                                // Device names come from the device table by loraID; a node with
+                                // no device row gets null names.
+                                String routeSql = "SELECT r.destination, r.next_hop, r.state, "
+                                + "(SELECT d.deviceID FROM device d WHERE d.loraID = r.destination LIMIT 1) AS destination_deviceID, "
+                                + "(SELECT d.deviceName FROM device d WHERE d.loraID = r.destination LIMIT 1) AS destination_name, "
+                                + "(SELECT d.deviceName FROM device d WHERE d.loraID = r.next_hop LIMIT 1) AS next_hop_name "
+                                + "FROM mesh_route r "
+                                + "WHERE r.snapshot_id = ? "
+                                + "ORDER BY r.destination";
+                                try (PreparedStatement ps = dbcon.prepareStatement(routeSql))
+                                {
+                                        ps.setInt(1, id);
+                                        try (ResultSet rs = ps.executeQuery())
+                                        {
+                                                while (rs.next())
+                                                {
+                                                        int destination = rs.getInt("destination");
+                                                        int nextHop = rs.getInt("next_hop");
+                                                        int state = rs.getInt("state");
+                                                        String destDeviceID = rs.getString("destination_deviceID");
+                                                        String destName = rs.getString("destination_name");
+                                                        String hopName = rs.getString("next_hop_name");
+
+                                                        JSONObject route = new JSONObject();
+                                                        route.put("destination", destination);
+                                                        route.put("next_hop", nextHop);
+                                                        route.put("state", state);
+                                                        route.put("state_name", meshRouteStateName(state));
+                                                        route.put("direct", destination == nextHop);
+                                                        route.put("destination_deviceID", destDeviceID != null ? destDeviceID : JSONObject.NULL);
+                                                        route.put("destination_name", destName != null ? destName : JSONObject.NULL);
+                                                        route.put("next_hop_name", hopName != null ? hopName : JSONObject.NULL);
+                                                        meshRoutes.put(route);
+                                                }
+                                        }
+                                }
+                        }
+                }
+                catch(SQLException se)
+                {
+                        se.printStackTrace();
+                        result.put("error", "database error");
+                        out.print(result.toString());
+                        return false;
+                }
+                out.print(result.toString());
+                return true;
+        }
+        // RHRouter::RouteState values
+        private static String meshRouteStateName(int state)
+        {
+                switch (state)
+                {
+                        case 0: return "Invalid";
+                        case 1: return "Discovering";
+                        case 2: return "Valid";
+                        default: return "Unknown";
+                }
         }
         public Boolean getRainGaugeSettingsJSON(PrintWriter out, String deviceID, String req)
 	{
@@ -2849,7 +3128,7 @@ public class API
                 }
 
         }
-	public Boolean getWindSensorIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate)
+	public Boolean getWindSensorIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate, String fromDate, String toDate)
         {
                 try
                 {
@@ -2861,7 +3140,12 @@ public class API
 
 		//sql = "select windSpeed,windDirection,windCompassDirection,windTimeStamp, cast(deviceStatusDate as TIME) as windTime, cast(deviceStatusDate as DATE) as deviceStatusDate, deviceStatusDate as windDateTime from wind_history where deviceID = '" + deviceID + "' and cast(deviceStatusDate as DATE) = curdate() order by windTime desc";
 		//sql += " limit 100 "; // temporary limit to stop errors on the ap
-                sql = "SELECT DATE_FORMAT(deviceStatusDate, '%H:00:00') AS hour,";
+                // Range_Speed_Time: every hour of every day from fromDate to toDate ("yyyy-MM-dd"),
+                // both days included in full, with the date in windDateTime.
+                boolean isRange = "Range_Speed_Time".equalsIgnoreCase(req);
+                String hourFormat = isRange ? "%Y-%m-%d %H:00:00" : "%H:00:00";
+
+                sql = "SELECT DATE_FORMAT(deviceStatusDate, '" + hourFormat + "') AS hour,";
                 sql += " ROUND(MAX(windSpeed), 0) AS max_wind_speed,";
                 sql += " ROUND(MOD(DEGREES(ATAN2(";
                 sql += " AVG(SIN(RADIANS(windDirection))),";
@@ -2903,15 +3187,37 @@ public class API
                 sql += " ELSE 'N'";
                 sql += " END AS compass_heading";
                 sql += " FROM wind_history";
-                sql += " WHERE DATE(deviceStatusDate) = ?"; 
-                sql += " GROUP BY DATE_FORMAT(deviceStatusDate, '%H')";
+                if (isRange)
+                {
+                        sql += " WHERE deviceID = ?";
+                        sql += " AND deviceStatusDate >= ?";
+                        sql += " AND deviceStatusDate < ? + INTERVAL 1 DAY";
+                        sql += " GROUP BY hour";
+                        sql += " ORDER BY hour";
+                }
+                else
+                {
+                        sql += " WHERE DATE(deviceStatusDate) = ?";
+                        sql += " AND deviceID = ?";
+                        sql += " GROUP BY DATE_FORMAT(deviceStatusDate, '%H')";
+                }
                 
                
         
                 System.out.println(sql);
                 PreparedStatement ps53 = dbcon.prepareStatement(sql);
                 stmt = ps53;
-                ps53.setString(1, String.valueOf((Object) selectedDate));
+                if (isRange)
+                {
+                        ps53.setString(1, deviceID);
+                        ps53.setDate(2, java.sql.Date.valueOf(fromDate));
+                        ps53.setDate(3, java.sql.Date.valueOf(toDate));
+                }
+                else
+                {
+                        ps53.setString(1, String.valueOf((Object) selectedDate));
+                        ps53.setString(2, deviceID);
+                }
                 ResultSet rs = ps53.executeQuery();
                 while(rs.next())
                 {
@@ -2951,47 +3257,53 @@ public class API
                         return false;
                 }
         }
-	public Boolean getWindSensorDirectionHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate)
+	public Boolean getWindSensorDirectionHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate, String fromDate, String toDate)
         {
 		try
                 {
                 JSONArray windSensorDailyHistory = new JSONArray();
                 stmt = dbcon.createStatement();
                 String sql;
-		String selector = " WHERE cast(deviceStatusDate as DATE) = curdate()";
+		String selector = " AND cast(deviceStatusDate as DATE) = curdate()";
 		
 		if (req.equals("Daily_Speed_Direction_Weekly"))
                 {
-                        selector = " WHERE year(cast(deviceStatusDate as DATE)) = year(curdate()) and week(cast(deviceStatusDate as DATE)) = week(curdate())";
+                        selector = " AND year(cast(deviceStatusDate as DATE)) = year(curdate()) and week(cast(deviceStatusDate as DATE)) = week(curdate())";
                 }
                 // Monthly
                 if (req.equals("Daily_Speed_Direction_Monthly"))
                 {
-			selector = " WHERE year(cast(deviceStatusDate as DATE)) = year(curdate()) and month(cast(deviceStatusDate as DATE)) = month(curdate())";	
+			selector = " AND year(cast(deviceStatusDate as DATE)) = year(curdate()) and month(cast(deviceStatusDate as DATE)) = month(curdate())";	
                 }
                 // Quarterly
                 if (req.equals("Daily_Speed_Direction_Quarterly"))
                 {
-			selector = " WHERE year(cast(deviceStatusDate as DATE)) = year(curdate()) and quarter(cast(deviceStatusDate as DATE)) = quarter(curdate())";
+			selector = " AND year(cast(deviceStatusDate as DATE)) = year(curdate()) and quarter(cast(deviceStatusDate as DATE)) = quarter(curdate())";
                 }
                 // Yearly
                 if (req.equals("Daily_Speed_Direction_Yearly"))
                 {
-			 selector = " WHERE year(cast(deviceStatusDate as DATE)) = year(curdate())";
+			 selector = " AND year(cast(deviceStatusDate as DATE)) = year(curdate())";
                 }
                 // All Time
                 if (req.equals("Daily_Speed_Direction_AllTime"))
                 {
-                        selector = " ";
+                        selector = "";
                 }
                  // Daily
                  if (req.equals("Daily_Speed_Direction"))
                  {
                          //selector = "  WHERE cast(deviceStatusDate as DATE) = curdate() ";
                          // selectedDate is inserted into SQL, so only accept YYYY-MM-DD.
-                         selector = "  WHERE date(deviceStatusDate) = "
+                         selector = " AND date(deviceStatusDate) = "
                                  + (selectedDate != null && selectedDate.matches("\\d{4}-\\d{2}-\\d{2}") ? "'" + selectedDate + "'" : "curdate()");
                  }
+                // Range: counts over every day from fromDate to toDate ("yyyy-MM-dd"), both days included.
+                boolean isRange = "Range_Speed_Direction".equalsIgnoreCase(req);
+                if (isRange)
+                {
+                        selector = " AND deviceStatusDate >= ? AND deviceStatusDate < ? + INTERVAL 1 DAY";
+                }
 
 		sql = "select";
 		sql+= " CASE WHEN windSpeed = '0' THEN '0'";
@@ -3016,12 +3328,22 @@ public class API
        		sql+= " COUNT(*) AS frequency";
     		sql+= " FROM wind_history";
 		//sql+= " WHERE cast(deviceStatusDate as DATE) = curdate()";
+		// Only this wind sensor's readings; selector adds the date conditions.
+		sql+= " WHERE deviceID = ?";
 		sql+= selector;
     		sql+= " GROUP BY speedBin, directionSector order by frequency desc";
 			
 
                 System.out.println(sql);
-                ResultSet rs = stmt.executeQuery(sql);
+                PreparedStatement ps = dbcon.prepareStatement(sql);
+                stmt = ps;
+                ps.setString(1, deviceID);
+                if (isRange)
+                {
+                        ps.setDate(2, java.sql.Date.valueOf(fromDate));
+                        ps.setDate(3, java.sql.Date.valueOf(toDate));
+                }
+                ResultSet rs = ps.executeQuery();
                 while(rs.next())
                 {
                         String speedBin = rs.getString("speedBin");
@@ -3896,7 +4218,7 @@ public class API
 			return false;
                 }
         }
-        public Boolean getWeatherStnIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate)
+        public Boolean getWeatherStnIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate, String fromDate, String toDate)
         {
                 try
 		{
@@ -3905,21 +4227,50 @@ public class API
         	String sql;
                 String selector;
                 
-                sql =  "SELECT DATE_FORMAT(deviceStatusDate, '%H:00:00') AS hour_bucket,";
-                sql += " ROUND(AVG(temperature),2) AS avg_temperature";
-                sql += ", ROUND(AVG(humidity),0) AS avg_humidity";
-                sql += ", ROUND(AVG(pressure),0) AS avg_pressure"; 
-                //sql += " FROM weather_history WHERE date(deviceStatusDate) = CURDATE()";
-                sql += " FROM weather_history WHERE date(deviceStatusDate) = ?";                                                                                                                                                                                                                          
-                sql += " AND deviceID = ?";
-                sql += " GROUP BY DATE_FORMAT(deviceStatusDate, '%Y-%m-%d %H:00:00')";
-                sql += " ORDER BY hour_bucket;";
+                boolean isRange = "Range".equalsIgnoreCase(req);
+
+                if (isRange)
+                {
+                        // One row per hour for every day from fromDate to toDate ("yyyy-MM-dd"),
+                        // both days included in full. Each row carries its date and its hour.
+                        sql =  "SELECT DATE_FORMAT(deviceStatusDate, '%Y-%m-%d') AS day_bucket,";
+                        sql += " DATE_FORMAT(deviceStatusDate, '%H:00:00') AS hour_bucket";
+                        sql += ", ROUND(AVG(temperature),2) AS avg_temperature";
+                        sql += ", ROUND(AVG(humidity),0) AS avg_humidity";
+                        sql += ", ROUND(AVG(pressure),0) AS avg_pressure";
+                        sql += " FROM weather_history WHERE deviceID = ?";
+                        sql += " AND deviceStatusDate >= ?";
+                        sql += " AND deviceStatusDate < ? + INTERVAL 1 DAY";
+                        sql += " GROUP BY day_bucket, hour_bucket";
+                        sql += " ORDER BY day_bucket, hour_bucket;";
+                }
+                else
+                {
+                        sql =  "SELECT DATE_FORMAT(deviceStatusDate, '%H:00:00') AS hour_bucket,";
+                        sql += " ROUND(AVG(temperature),2) AS avg_temperature";
+                        sql += ", ROUND(AVG(humidity),0) AS avg_humidity";
+                        sql += ", ROUND(AVG(pressure),0) AS avg_pressure";
+                        //sql += " FROM weather_history WHERE date(deviceStatusDate) = CURDATE()";
+                        sql += " FROM weather_history WHERE date(deviceStatusDate) = ?";
+                        sql += " AND deviceID = ?";
+                        sql += " GROUP BY DATE_FORMAT(deviceStatusDate, '%Y-%m-%d %H:00:00')";
+                        sql += " ORDER BY hour_bucket;";
+                }
 
                 System.out.println(sql);
                 PreparedStatement ps61 = dbcon.prepareStatement(sql);
                 stmt = ps61;
-                ps61.setString(1, String.valueOf((Object) selectedDate));
-                ps61.setString(2, String.valueOf((Object) deviceID));
+                if (isRange)
+                {
+                        ps61.setString(1, deviceID);
+                        ps61.setDate(2, java.sql.Date.valueOf(fromDate));
+                        ps61.setDate(3, java.sql.Date.valueOf(toDate));
+                }
+                else
+                {
+                        ps61.setString(1, String.valueOf((Object) selectedDate));
+                        ps61.setString(2, String.valueOf((Object) deviceID));
+                }
                 ResultSet rs = ps61.executeQuery();
                 while(rs.next())
                 {
@@ -3934,6 +4285,13 @@ public class API
                         weatherStnHistory.put("humidity",humidity);
                         weatherStnHistory.put("pressure",pressure);
                         weatherStnHistory.put("hour",hour);
+                        if (isRange)
+                        {
+                                // A range spans many days, so each hour also carries its date.
+                                String date = rs.getString("day_bucket");
+                                weatherStnHistory.put("date",date);
+                                weatherStnHistory.put("dateTime",date + " " + hour);
+                        }
 
                         weatherStnDailyHistory.put(weatherStnHistory);
                 }
@@ -3962,11 +4320,91 @@ public class API
              
 
         }
+           // One row per day, worked out from the raw readings in weather_history.
+        // req: Weekly, Monthly, Quarterly, Yearly or AllTime (Daily is handled by
+        // getWeatherStnIntraDayHistoryJSON). The periods match the rain gauge ones, but
+        // are written as date ranges so the (deviceID, deviceStatusDate) index is used.
         public Boolean getWeatherStnDailyHistoryJSON(PrintWriter out, String deviceID, String req)
         {
-               
-                return true;
+                String start;
+                if (req.equals("Weekly"))
+                {
+                        // Week starts on Sunday, the same as WEEK() mode 0 used elsewhere.
+                        start = "CURDATE() - INTERVAL (DAYOFWEEK(CURDATE()) - 1) DAY";
+                }
+                else if (req.equals("Monthly"))
+                {
+                        start = "CURDATE() - INTERVAL (DAYOFMONTH(CURDATE()) - 1) DAY";
+                }
+                else if (req.equals("Quarterly"))
+                {
+                        start = "MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL (QUARTER(CURDATE()) - 1) QUARTER";
+                }
+                else if (req.equals("Yearly"))
+                {
+                        start = "MAKEDATE(YEAR(CURDATE()), 1)";
+                }
+                else if (req.equals("AllTime"))
+                {
+                        start = null;
+                }
+                else
+                {
+                        start = "CURDATE()";
+                }
 
+                String sql = "SELECT DATE(deviceStatusDate) AS d"
+                        + ", ROUND(AVG(temperature),2) AS avg_temperature"
+                        + ", ROUND(MIN(temperature),2) AS min_temperature"
+                        + ", ROUND(MAX(temperature),2) AS max_temperature"
+                        + ", ROUND(AVG(humidity),0) AS avg_humidity"
+                        + ", ROUND(MIN(humidity),0) AS min_humidity"
+                        + ", ROUND(MAX(humidity),0) AS max_humidity"
+                        + ", ROUND(AVG(pressure),0) AS avg_pressure"
+                        + ", ROUND(MIN(pressure),0) AS min_pressure"
+                        + ", ROUND(MAX(pressure),0) AS max_pressure"
+                        + ", COUNT(*) AS readings"
+                        + " FROM weather_history WHERE deviceID = ?"
+                        + (start == null ? "" : " AND deviceStatusDate >= " + start)
+                        + " GROUP BY d ORDER BY d DESC LIMIT 366";
+
+                try (PreparedStatement ps = dbcon.prepareStatement(sql))
+                {
+                        ps.setString(1, deviceID);
+                        List<JSONObject> days = new ArrayList<>();
+                        try (ResultSet rs = ps.executeQuery())
+                        {
+                                while (rs.next())
+                                {
+                                        JSONObject day = new JSONObject();
+                                        day.put("date", rs.getString("d"));
+                                        day.put("temperature", rs.getString("avg_temperature"));
+                                        day.put("temperatureMin", rs.getString("min_temperature"));
+                                        day.put("temperatureMax", rs.getString("max_temperature"));
+                                        day.put("humidity", rs.getString("avg_humidity"));
+                                        day.put("humidityMin", rs.getString("min_humidity"));
+                                        day.put("humidityMax", rs.getString("max_humidity"));
+                                        day.put("pressure", rs.getString("avg_pressure"));
+                                        day.put("pressureMin", rs.getString("min_pressure"));
+                                        day.put("pressureMax", rs.getString("max_pressure"));
+                                        day.put("readings", rs.getInt("readings"));
+                                        days.add(day);
+                                }
+                        }
+                        // Newest 366 days were read; send them oldest first like the other history calls.
+                        Collections.reverse(days);
+                        JSONArray weatherStnDailyHistory = new JSONArray(days);
+
+                        JSONObject result = new JSONObject();
+                        result.put("weatherStnDailyHistory", weatherStnDailyHistory);
+                        out.print(result.toString());
+                        return true;
+                }
+                catch (Exception e)
+                {
+                        e.printStackTrace();
+                        return false;
+                }
         }
         public Boolean saveFenceSettings(PrintWriter out,JSONObject obj)
         {
@@ -4916,7 +5354,7 @@ public class API
                         return false;
                 }
         }
-        public Boolean getBoreControllerIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate)
+        public Boolean getBoreControllerIntraDayHistoryJSON(PrintWriter out, String deviceID, String req, String selectedDate, String fromDate, String toDate)
         {
                 try
 		{
@@ -4925,18 +5363,42 @@ public class API
         	String sql;
                 String selector;
 
-                sql = "SELECT "; 
-                sql += " DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(deviceStatusDate) / 600) * 600), '%H:%i:%s') AS timeStamp,";
-                sql += " ROUND(AVG(boreCurrent), 2) AS avg_boreCurrent,";
-                sql += " CASE"; 
-                sql += " WHEN AVG(boreCurrent) > 0 THEN 'RUNNING'";
-                sql += " ELSE 'STOPPED'";
-                sql += " END AS boreState";
-                sql += " FROM XCIS_CENTRAL.bore_history";
-                sql += " WHERE date(deviceStatusDate) = ?";
-                sql += " AND deviceID = ?";
-                sql += " GROUP BY timeStamp";
-                sql += " ORDER BY timeStamp;";
+                boolean isRange = "Range".equalsIgnoreCase(req);
+
+                if (isRange)
+                {
+                        // 10 minute averages for every day from fromDate to toDate ("yyyy-MM-dd"),
+                        // both days included in full. Each row carries its date and its time.
+                        sql = "SELECT";
+                        sql += " DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(deviceStatusDate) / 600) * 600), '%Y-%m-%d') AS dayStamp,";
+                        sql += " DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(deviceStatusDate) / 600) * 600), '%H:%i:%s') AS timeStamp,";
+                        sql += " ROUND(AVG(boreCurrent), 2) AS avg_boreCurrent,";
+                        sql += " CASE";
+                        sql += " WHEN AVG(boreCurrent) > 0 THEN 'RUNNING'";
+                        sql += " ELSE 'STOPPED'";
+                        sql += " END AS boreState";
+                        sql += " FROM XCIS_CENTRAL.bore_history";
+                        sql += " WHERE deviceID = ?";
+                        sql += " AND deviceStatusDate >= ?";
+                        sql += " AND deviceStatusDate < ? + INTERVAL 1 DAY";
+                        sql += " GROUP BY dayStamp, timeStamp";
+                        sql += " ORDER BY dayStamp, timeStamp;";
+                }
+                else
+                {
+                        sql = "SELECT ";
+                        sql += " DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(deviceStatusDate) / 600) * 600), '%H:%i:%s') AS timeStamp,";
+                        sql += " ROUND(AVG(boreCurrent), 2) AS avg_boreCurrent,";
+                        sql += " CASE";
+                        sql += " WHEN AVG(boreCurrent) > 0 THEN 'RUNNING'";
+                        sql += " ELSE 'STOPPED'";
+                        sql += " END AS boreState";
+                        sql += " FROM XCIS_CENTRAL.bore_history";
+                        sql += " WHERE date(deviceStatusDate) = ?";
+                        sql += " AND deviceID = ?";
+                        sql += " GROUP BY timeStamp";
+                        sql += " ORDER BY timeStamp;";
+                }
 
                 
                 //sql = "SELECT DATE_FORMAT(deviceStatusDate, '%H:%i:00') as minute,";
@@ -4952,8 +5414,17 @@ public class API
                 
                 PreparedStatement ps70 = dbcon.prepareStatement(sql);
                 stmt = ps70;
-                ps70.setString(1, String.valueOf((Object) selectedDate));
-                ps70.setString(2, String.valueOf((Object) deviceID));
+                if (isRange)
+                {
+                        ps70.setString(1, deviceID);
+                        ps70.setDate(2, java.sql.Date.valueOf(fromDate));
+                        ps70.setDate(3, java.sql.Date.valueOf(toDate));
+                }
+                else
+                {
+                        ps70.setString(1, String.valueOf((Object) selectedDate));
+                        ps70.setString(2, String.valueOf((Object) deviceID));
+                }
                 ResultSet rs = ps70.executeQuery();
                 while(rs.next())
                 {
@@ -4966,6 +5437,13 @@ public class API
                         boreControllerHistory.put("boreState",boreState);
                         boreControllerHistory.put("boreCurrent",boreCurrent);
                         boreControllerHistory.put("timeStamp",timeStamp);
+                        if (isRange)
+                        {
+                                // A range spans many days, so each entry also carries its date.
+                                String date = rs.getString("dayStamp");
+                                boreControllerHistory.put("date",date);
+                                boreControllerHistory.put("dateTime",date + " " + timeStamp);
+                        }
 
                         boreControllerDailyHistory.put(boreControllerHistory);
                 }

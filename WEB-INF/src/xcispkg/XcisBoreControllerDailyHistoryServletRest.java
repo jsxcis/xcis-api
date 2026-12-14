@@ -25,16 +25,19 @@ public class XcisBoreControllerDailyHistoryServletRest extends HttpServlet
 	//System.out.println(jsonString);
 	String deviceID = obj.getString("deviceID");
 	String req = obj.getString("req");
-	String selectedDate = obj.getString("selectedDate");
+	// selectedDate is for Daily, fromDate/toDate for a range; default to empty when not sent.
+	String selectedDate = obj.optString("selectedDate", "");
+	String fromDate = obj.optString("fromDate", "");
+	String toDate = obj.optString("toDate", "");
 	//System.out.println(deviceID);
 	//System.out.println(req);
 	
     
     PrintWriter out = response.getWriter();
 	API api = new API();
-	if (req.equals("Daily"))
+	if (req.equalsIgnoreCase("Daily") || req.equalsIgnoreCase("Range"))
 	{
-		api.getBoreControllerIntraDayHistoryJSON(out,deviceID,req,selectedDate);
+		api.getBoreControllerIntraDayHistoryJSON(out,deviceID,req,selectedDate,fromDate,toDate);
 	}
 	else
 	{
