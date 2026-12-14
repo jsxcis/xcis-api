@@ -1,0 +1,4 @@
+{
+  // Files are deployed to the Pi (./deploy-pi.sh); keep Unix line endings.
+  "files.eol": "\n"
+}

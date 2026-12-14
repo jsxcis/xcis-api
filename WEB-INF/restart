@@ -1,2 +1,1 @@
-sudo /opt/tomcat/bin/shutdown.sh
-sudo /opt/tomcat/bin/startup.sh
+sudo systemctl restart tomcat
