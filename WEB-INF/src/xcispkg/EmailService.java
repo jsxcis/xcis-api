@@ -79,7 +79,49 @@ public class EmailService {
     }
 }
 
-    
+    /**
+     * Sends a short text email with one CSV attachment, using the same SMTP
+     * settings as the password reset email. Throws RuntimeException on failure.
+     */
+    public void sendCsvEmail(String toEmail, String subject, String bodyText, String fileName, String csv) {
+        Properties props = new Properties();
+        props.put("mail.smtp.host", host);
+        props.put("mail.smtp.port", port);
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.starttls.enable", "true");
+        Session session = Session.getInstance(props);
+
+        MimeMessage message = new MimeMessage(session);
+        try {
+            message.setFrom(new InternetAddress(fromAddress));
+            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toEmail));
+            message.setSubject(subject, "UTF-8");
+
+            MimeBodyPart text = new MimeBodyPart();
+            text.setText(bodyText, "UTF-8");
+
+            MimeBodyPart attachment = new MimeBodyPart();
+            attachment.setContent(csv, "text/csv; charset=UTF-8");
+            attachment.setFileName(fileName);
+            attachment.setDisposition(jakarta.mail.Part.ATTACHMENT);
+
+            MimeMultipart multipart = new MimeMultipart();
+            multipart.addBodyPart(text);
+            multipart.addBodyPart(attachment);
+            message.setContent(multipart);
+        } catch (MessagingException e) {
+            throw new RuntimeException("Failed to create CSV email", e);
+        }
+
+        try (Transport transport = session.getTransport("smtp")) {
+            transport.connect(host, username, password);
+            transport.sendMessage(message, message.getAllRecipients());
+            System.out.println("CSV email " + fileName + " sent to: " + toEmail);
+        } catch (MessagingException e) {
+            throw new RuntimeException("Failed to send CSV email", e);
+        }
+    }
+
 /*
     NOT WORKING - USE PASSWORD-BASED SMTP AUTH INSTEAD, TOKEN worked
     public void sendPasswordResetEmail(String toEmail, String resetLink) {

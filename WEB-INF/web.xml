@@ -72,6 +72,17 @@
       <servlet-class>xcispkg.XcisForgotPasswordServletRest</servlet-class>
    </servlet>
 
+   <!-- Emails a history CSV from the app to the logged-in user's own address
+        (SMTP settings as for password reset). See XcisEmailCsvServletRest. -->
+   <servlet>
+      <servlet-name>XcisEmailCsvServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisEmailCsvServletRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisEmailCsvServletRest</servlet-name>
+      <url-pattern>/xcisemailcsvrest</url-pattern>
+   </servlet-mapping>
+
    <servlet-mapping>
       <servlet-name>XcisTankServletRest</servlet-name>
       <url-pattern>/xcistankrest</url-pattern>
