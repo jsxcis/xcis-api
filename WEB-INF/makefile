@@ -100,6 +100,7 @@ pi5hw-jar:
 
 .PHONY: all compile clean restart anthropic-jars pi5hw-jar
 
+# Restart through systemd, so Tomcat runs as the tomcat user. Calling
+# shutdown.sh/startup.sh with sudo started it as root and left tomcat.service failed.
 restart:
-	sudo $(TOMCAT)/bin/shutdown.sh
-	sudo $(TOMCAT)/bin/startup.sh
+	sudo systemctl restart tomcat
