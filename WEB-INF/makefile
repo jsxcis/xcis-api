@@ -75,10 +75,11 @@ SOURCES=$(shell find $(SRC_DIR) -name "*.java")
 all: $(BUILD_DIR) compile
 
 $(BUILD_DIR):
-	sudo mkdir -p $(BUILD_DIR)
+	mkdir -p $(BUILD_DIR)
 
+# No sudo: the classes folder belongs to tomcat, who runs the build.
 compile:
-	sudo javac -classpath "$(CLASSPATH)" -d $(BUILD_DIR) $(SOURCES)
+	javac -classpath "$(CLASSPATH)" -d $(BUILD_DIR) $(SOURCES)
 
 clean:
 	sudo rm -rf $(BUILD_DIR)

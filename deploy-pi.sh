@@ -6,7 +6,7 @@
 #   ./deploy-pi.sh --force    deploy even though files on the Pi were edited directly (they are backed up)
 #
 # What is deployed: WEB-INF/src, WEB-INF/sql, WEB-INF/web.xml, WEB-INF/makefile, WEB-INF/restart,
-# WEB-INF/NOTIFICATIONS_API.md and the top-level *.jsp and *.css files. Jars (WEB-INF/lib), compiled
+# WEB-INF/gateway, WEB-INF/NOTIFICATIONS_API.md and the top-level *.jsp and *.css files. Jars (WEB-INF/lib), compiled
 # classes, CGI programs and *.bak* copies are not touched.
 #
 # Safety:
@@ -37,7 +37,7 @@ esac
 cd "$(dirname "$0")"
 
 # Paths (git pathspecs) that make up a deploy. Top-level *.jsp/*.css only.
-DEPLOY_PATHS=(WEB-INF/src WEB-INF/sql WEB-INF/web.xml WEB-INF/makefile WEB-INF/restart
+DEPLOY_PATHS=(WEB-INF/src WEB-INF/sql WEB-INF/web.xml WEB-INF/makefile WEB-INF/restart WEB-INF/gateway
               WEB-INF/NOTIFICATIONS_API.md ':(glob)*.jsp' ':(glob)*.css')
 SKIP='\.bak(\.|$)|~$|\.class$'
 
@@ -65,7 +65,7 @@ fi
 git hash-object --stdin-paths < "$TMP/files" | paste - "$TMP/files" > "$TMP/.deploy/manifest"
 # baseline for the first deploy (no record on the Pi yet): the committed versions.
 # (ls-tree takes no glob pathspecs, so filter its full listing to the same set of paths.)
-DEPLOY_RE='^(WEB-INF/src/|WEB-INF/sql/|WEB-INF/(web[.]xml|makefile|restart|NOTIFICATIONS_API[.]md)$|[^/]+[.](jsp|css)$)'
+DEPLOY_RE='^(WEB-INF/src/|WEB-INF/sql/|WEB-INF/gateway/|WEB-INF/(web[.]xml|makefile|restart|NOTIFICATIONS_API[.]md)$|[^/]+[.](jsp|css)$)'
 git ls-tree -r HEAD | awk -F'\t' '{split($1,a," "); print a[3] "\t" $2}' \
   | awk -F'\t' -v re="$DEPLOY_RE" '$2 ~ re' | grep -vE "$SKIP" > "$TMP/.deploy/baseline" || true
 
@@ -149,7 +149,12 @@ fi
 echo "Build OK."
 
 # 6. Restart through systemd (Tomcat runs as tomcat) and wait for the API.
-sudo systemctl restart tomcat
+if ! sudo -n systemctl restart tomcat; then
+  echo "Built, but NOT restarted: the tomcat account needs a password for sudo. On the Pi, run once:"
+  echo "  sudo bash $APP/WEB-INF/gateway/install.sh"
+  echo "then run ./deploy-pi.sh again."
+  exit 6
+fi
 for i in $(seq 1 60); do
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{"userID":"deploy-health-check","password":"x"}' \
          http://localhost:8080/xcis-api/xcisloginrest || true)
@@ -163,5 +168,9 @@ if [ "$(systemctl is-active tomcat)" != active ] || ! [[ "$code" =~ ^(200|401)$ 
 fi
 echo "Tomcat restarted; API answering after ${i}s."
 echo "Deployed: $(head -1 "$STATE/last-deploy")"
+if ! cmp -s "$APP/WEB-INF/gateway/xcis-gateway" /usr/local/sbin/xcis-gateway; then
+  echo "NOTE: the gateway helper has changed or is not installed. On the Pi, run:"
+  echo "  sudo bash $APP/WEB-INF/gateway/install.sh"
+fi
 REMOTE
 } | ssh -o BatchMode=yes "$PI" bash -s

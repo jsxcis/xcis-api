@@ -1,0 +1,839 @@
+#!/usr/bin/python3 -I
+"""Gateway control for the XCIS app: wired (eth0) and WiFi (wlan0) settings, and restart.
+
+Installed root-owned as /usr/local/sbin/xcis-gateway by install.sh. Tomcat may run exactly
+"sudo xcis-gateway api" (see install.sh) with one JSON request on stdin; the reply is JSON.
+
+  {"req":"status"}
+  {"req":"scan"}                      look for WiFi networks (runs in the background; see status)
+  {"req":"setWired","method":"auto"}  or "manual" with address, mask, gateway, dns
+  {"req":"setWifi","mode":"off"}      or "client" with ssid, password, security, fallback
+                                      or "hotspot" with ssid, password
+  {"req":"confirm","id":"..."}        keep a change that is waiting for confirmation
+  {"req":"revert","id":"..."}         undo it now
+  {"req":"reboot"}
+
+A network change is a trial: the old settings are saved, the new ones applied, and if the app
+does not confirm within CONFIRM_SECONDS (or applying fails, or the Pi restarts meanwhile) the
+old ones come back. Changes that cannot cut off the person making them are kept without
+confirmation. Passwords are never returned or logged.
+
+Other commands (root only, run by systemd): trial, scan, reboot, watch.
+"""
+import fcntl
+import ipaddress
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import syslog
+import time
+import uuid
+
+STATE = "/var/lib/xcis-gateway"
+NMDIR = "/etc/NetworkManager/system-connections"
+SELF = "/usr/local/sbin/xcis-gateway"
+WIRED_IF, WIFI_IF = "eth0", "wlan0"
+CONFIRM_SECONDS = 120
+FALLBACK_AFTER = 90       # seconds without the chosen WiFi before the hotspot starts
+FALLBACK_RETRY = 600      # seconds between attempts to rejoin it
+HOTSPOT_NET = ipaddress.ip_network("192.168.4.0/24")
+HOTSPOT_ADDR = "192.168.4.1/24"
+PROFILES = {
+    "wired": ("xcis-wired", "5c1f0a51-6a0e-4d0c-9a57-0c5ec6a7e001"),
+    "wifi": ("xcis-wifi", "5c1f0a51-6a0e-4d0c-9a57-0c5ec6a7e002"),
+    "hotspot": ("xcis-hotspot", "5c1f0a51-6a0e-4d0c-9a57-0c5ec6a7e003"),
+}
+ACTIVE_STATES = ("scheduled", "applying", "waiting")
+
+
+class Problem(Exception):
+    """An error whose text may be shown to the user."""
+
+
+# ---- small helpers ---------------------------------------------------------
+
+def run(*cmd, timeout=60):
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"}
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
+                           timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except subprocess.TimeoutExpired:
+        return 124, "", "timed out"
+    except FileNotFoundError:
+        return 127, "", cmd[0] + " not found"
+
+
+def log(text):
+    syslog.openlog("xcis-gateway")
+    syslog.syslog(text)
+
+
+def uptime():
+    with open("/proc/uptime") as f:
+        return float(f.read().split()[0])
+
+
+def boot_id():
+    with open("/proc/sys/kernel/random/boot_id") as f:
+        return f.read().strip()
+
+
+def path(name):
+    return os.path.join(STATE, name)
+
+
+def load(name, default=None):
+    try:
+        with open(path(name)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_private(filename, text):
+    """Replace a file in one step, readable by root only."""
+    tmp = filename + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, filename)
+
+
+def save(name, data):
+    write_private(path(name), json.dumps(data))
+
+
+def remove(filename):
+    try:
+        os.remove(filename)
+    except FileNotFoundError:
+        pass
+
+
+def take_lock(wait=0):
+    """The one lock for anything that touches the network; None if it stays held."""
+    f = open(path("lock"), "w")
+    for attempt in range(wait + 1):
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if attempt < wait:
+                time.sleep(1)
+    f.close()
+    return None
+
+
+# ---- reading the current state ---------------------------------------------
+
+def device(iface):
+    _, out, _ = run("nmcli", "-t", "-e", "no", "-f", "GENERAL,IP4", "device", "show", iface)
+    d = {"dns": []}
+    for line in out.splitlines():
+        key, _, value = line.partition(":")
+        if key.startswith("IP4.ADDRESS"):
+            d.setdefault("cidr", value)
+        elif key.startswith("IP4.DNS"):
+            d["dns"].append(value)
+        elif key == "IP4.GATEWAY":
+            d["gateway"] = "" if value == "--" else value
+        elif key == "GENERAL.STATE":
+            d["state"] = int(re.match(r"\d*", value).group() or 0)
+        elif key == "GENERAL.CON-UUID":
+            d["uuid"] = "" if value == "--" else value
+        elif key == "GENERAL.HWADDR":
+            d["mac"] = value
+    return d
+
+
+def connected(d):
+    return d.get("state") == 100 and bool(d.get("cidr"))
+
+
+def setting(con, field, secrets=False):
+    extra = ["-s"] if secrets else []
+    _, out, _ = run("nmcli", *extra, "-e", "no", "-g", field, "connection", "show", con)
+    return out
+
+
+def carrier(iface):
+    try:
+        with open("/sys/class/net/%s/carrier" % iface) as f:
+            return f.read().strip() == "1"
+    except OSError:
+        return False
+
+
+def radio_on():
+    return run("nmcli", "radio", "wifi")[1] == "enabled"
+
+
+def profile_file(kind):
+    return os.path.join(NMDIR, PROFILES[kind][0] + ".nmconnection")
+
+
+def has_profile(kind):
+    return os.path.exists(profile_file(kind))
+
+
+def wifi_config(wifi):
+    """The chosen WiFi mode; worked out from the Pi's state until the app has set one."""
+    cfg = load("config.json")
+    if cfg:
+        return cfg
+    if not radio_on():
+        return {"mode": "off"}
+    if wifi.get("uuid"):
+        if setting(wifi["uuid"], "802-11-wireless.mode") == "ap":
+            return {"mode": "hotspot"}
+        return {"mode": "client", "ssid": setting(wifi["uuid"], "802-11-wireless.ssid")}
+    return {"mode": "client"}
+
+
+def stations():
+    _, out, _ = run("iw", "dev", WIFI_IF, "station", "dump")
+    return sum(1 for line in out.splitlines() if line.startswith("Station "))
+
+
+def split_cidr(cidr):
+    if not cidr:
+        return "", ""
+    i = ipaddress.ip_interface(cidr)
+    return str(i.ip), str(i.netmask)
+
+
+def trial_view():
+    t = load("trial.json")
+    if not t or t["state"] not in ACTIVE_STATES:
+        return None
+    left = max(0, int(t.get("deadline", 0) - uptime())) if t["state"] == "waiting" else None
+    return {"id": t["id"], "kind": t["kind"], "state": t["state"], "secondsLeft": left,
+            "newAddress": t.get("newAddress", "")}
+
+
+def status():
+    w, r = device(WIRED_IF), device(WIFI_IF)
+    cfg = wifi_config(r)
+    address, mask = split_cidr(w.get("cidr"))
+    if w.get("uuid"):
+        method = setting(w["uuid"], "ipv4.method")
+    else:
+        method = setting(PROFILES["wired"][1], "ipv4.method") if has_profile("wired") else ""
+    wired = {"plugged": carrier(WIRED_IF), "connected": connected(w), "mac": w.get("mac", ""),
+             "method": method or "auto", "address": address, "mask": mask,
+             "gateway": w.get("gateway", ""), "dns": w["dns"]}
+
+    active_ssid, hotspot_on = "", False
+    if r.get("uuid") and r.get("state") == 100:
+        active_ssid = setting(r["uuid"], "802-11-wireless.ssid")
+        hotspot_on = setting(r["uuid"], "802-11-wireless.mode") == "ap"
+    ready = has_profile("hotspot")
+    wifi = {"mode": cfg["mode"], "connected": connected(r), "mac": r.get("mac", ""),
+            "address": split_cidr(r.get("cidr"))[0], "activeSsid": active_ssid, "hotspotActive": hotspot_on,
+            "fallback": bool(cfg.get("fallback")), "ssid": cfg.get("ssid", ""), "hotspotReady": ready,
+            "hotspotSsid": setting(PROFILES["hotspot"][1], "802-11-wireless.ssid") if ready else ""}
+    if hotspot_on:
+        wifi["clients"] = stations()
+    nets = load("networks.json", {})
+    scanning = nets.get("boot") == boot_id() and 0 <= uptime() - nets.get("started", -999) < 60
+    return {"result": "ok", "bootId": boot_id(), "uptime": int(uptime()), "hostname": os.uname().nodename,
+            "wired": wired, "wifi": wifi,
+            "networks": {"scanning": scanning, "time": nets.get("time", 0), "list": nets.get("list", []),
+                         "error": nets.get("error", "")},
+            "trial": trial_view(), "last": load("last.json")}
+
+
+# ---- checking what was asked for -------------------------------------------
+
+def ipv4(text, what):
+    try:
+        return ipaddress.IPv4Address(str(text or "").strip())
+    except ValueError:
+        raise Problem("%s is not a valid address" % what)
+
+
+def vpn_addresses():
+    _, out, _ = run("ip", "-j", "-4", "addr", "show")
+    try:
+        return ["%s/%d" % (a["local"], a["prefixlen"]) for i in json.loads(out or "[]")
+                if i.get("ifname", "").startswith(("tun", "tap")) for a in i.get("addr_info", [])]
+    except (ValueError, KeyError):
+        return []
+
+
+def check_wired(q):
+    if q.get("method") == "auto":
+        return {"kind": "wired", "method": "auto"}
+    if q.get("method") != "manual":
+        raise Problem("Choose automatic or fixed address")
+    addr = ipv4(q.get("address"), "IP address")
+    bits = bin(int(ipv4(q.get("mask"), "Subnet mask")))[2:].zfill(32)
+    prefix = bits.count("1")
+    if "01" in bits or not 8 <= prefix <= 30:
+        raise Problem("Subnet mask is not valid (for example 255.255.255.0)")
+    net = ipaddress.ip_network("%s/%d" % (addr, prefix), strict=False)
+    ends = (net.network_address, net.broadcast_address)
+    if addr.is_loopback or addr.is_multicast or addr.is_link_local or addr.is_reserved \
+            or addr.is_unspecified or addr in ends:
+        raise Problem("That IP address can't be used for a device")
+    gw = ipv4(q.get("gateway"), "Router address")
+    if gw not in net or gw == addr or gw in ends:
+        raise Problem("The router address must be another address on the same network")
+    raw = q.get("dns") or []
+    if not isinstance(raw, list):
+        raw = [d for d in re.split(r"[,\s]+", str(raw)) if d]
+    dns = [str(ipv4(d, "DNS server")) for d in raw][:3] or [str(gw)]
+    if net.overlaps(HOTSPOT_NET):
+        raise Problem("192.168.4.x is used by the gateway's hotspot; choose another network")
+    for cidr in vpn_addresses():
+        if net.overlaps(ipaddress.ip_interface(cidr).network):
+            raise Problem("That network is used by the gateway's VPN; choose another")
+    return {"kind": "wired", "method": "manual", "address": str(addr), "prefix": prefix,
+            "gateway": str(gw), "dns": dns}
+
+
+def check_ssid(text):
+    ssid = str(text or "")
+    try:
+        size = len(ssid.encode())
+    except UnicodeEncodeError:
+        size = 0
+    if not 1 <= size <= 32 or any(ord(c) < 32 or ord(c) == 127 for c in ssid):
+        raise Problem("The WiFi name must be 1 to 32 characters")
+    return ssid
+
+
+def check_password(text):
+    if not re.fullmatch(r"[\x20-\x7e]{8,63}", text):
+        raise Problem("The WiFi password must be 8 to 63 ordinary characters")
+    return text
+
+
+def saved_password(ssid):
+    """The password of a WiFi network the Pi already knows."""
+    _, out, _ = run("nmcli", "-t", "-e", "no", "-f", "UUID,TYPE", "connection", "show")
+    for line in out.splitlines():
+        con, _, kind = line.partition(":")
+        if kind == "802-11-wireless" and setting(con, "802-11-wireless.ssid") == ssid \
+                and setting(con, "802-11-wireless.mode") != "ap":
+            psk = setting(con, "802-11-wireless-security.psk", secrets=True)
+            if psk:
+                return psk
+    return ""
+
+
+def check_wifi(q):
+    mode = q.get("mode")
+    password = str(q.get("password") or "")
+    if mode == "off":
+        if not connected(device(WIRED_IF)):
+            raise Problem("WiFi can't be turned off while the wired network is not connected: "
+                          "the gateway would be unreachable")
+        return {"kind": "wifi", "mode": "off"}
+    if mode == "client":
+        ssid = check_ssid(q.get("ssid"))
+        security = q.get("security") or "wpa-psk"
+        if security not in ("open", "wpa-psk", "sae"):
+            raise Problem("This type of WiFi security is not supported")
+        if security == "open":
+            password = ""
+        else:
+            password = check_password(password) if password else saved_password(ssid)
+            if not password:
+                raise Problem("Enter the password for " + ssid)
+        fallback = q.get("fallback") is True
+        if fallback and not has_profile("hotspot"):
+            raise Problem("Set up the hotspot's name and password first, or turn off the hotspot fallback")
+        return {"kind": "wifi", "mode": "client", "ssid": ssid, "security": security,
+                "password": password, "fallback": fallback}
+    if mode == "hotspot":
+        ssid = check_ssid(q.get("ssid"))
+        if password:
+            check_password(password)
+        elif has_profile("hotspot"):
+            password = setting(PROFILES["hotspot"][1], "802-11-wireless-security.psk", secrets=True)
+        if not password:
+            raise Problem("Enter a password for the hotspot")
+        return {"kind": "wifi", "mode": "hotspot", "ssid": ssid, "password": password}
+    raise Problem("Choose a WiFi mode")
+
+
+# ---- NetworkManager profiles -----------------------------------------------
+
+def key_value(text):
+    """Escape a value for a NetworkManager keyfile."""
+    body = text.strip(" ")
+    lead = len(text) - len(text.lstrip(" "))
+    trail = len(text) - len(body) - lead if body else 0
+    return "\\s" * lead + body.replace("\\", "\\\\") + "\\s" * trail
+
+
+def ssid_value(ssid):
+    return "".join("%d;" % b for b in ssid.encode())  # byte list: no escaping needed
+
+
+def keyfile(kind, spec, autoconnect=True):
+    name, uid = PROFILES[kind]
+    ctype, iface = ("ethernet", WIRED_IF) if kind == "wired" else ("wifi", WIFI_IF)
+    prio = {"wired": 100, "wifi": 100, "hotspot": 200}[kind]
+    out = ["[connection]", "id=" + name, "uuid=" + uid, "type=" + ctype, "interface-name=" + iface,
+           "autoconnect=" + ("true" if autoconnect else "false"), "autoconnect-priority=%d" % prio]
+    if kind == "wifi":
+        out.append("autoconnect-retries=0")  # keep trying
+    if kind != "wired":
+        out += ["", "[wifi]", "mode=" + ("ap" if kind == "hotspot" else "infrastructure"),
+                "ssid=" + ssid_value(spec["ssid"]), "band=bg" if kind == "hotspot" else "hidden=true"]
+        if spec.get("password"):
+            out += ["", "[wifi-security]", "key-mgmt=" + spec.get("security", "wpa-psk"),
+                    "psk=" + key_value(spec["password"])]
+            if kind == "hotspot":
+                out += ["proto=rsn;", "pairwise=ccmp;", "group=ccmp;"]
+    out += ["", "[ipv4]"]
+    if kind == "hotspot":
+        out += ["method=shared", "address1=" + HOTSPOT_ADDR]
+    elif spec.get("method") == "manual":
+        out += ["method=manual", "address1=%s/%d,%s" % (spec["address"], spec["prefix"], spec["gateway"]),
+                "dns=" + "".join(d + ";" for d in spec["dns"]), "dad-timeout=2000"]
+    else:
+        out.append("method=auto")
+    out += ["", "[ipv6]", "method=" + ("disabled" if kind == "hotspot" else "auto"), ""]
+    return "\n".join(out)
+
+
+def write_profile(kind, spec, autoconnect=True):
+    write_private(profile_file(kind), keyfile(kind, spec, autoconnect))
+
+
+def set_autoconnect(kind, on):
+    """Change only the autoconnect line of one of our profiles."""
+    if has_profile(kind):
+        with open(profile_file(kind)) as f:
+            text = f.read()
+        line = "autoconnect=" + ("true" if on else "false")
+        if re.search(r"(?m)^autoconnect=", text):
+            text = re.sub(r"(?m)^autoconnect=.*$", line, text)
+        else:
+            text = text.replace("[connection]\n", "[connection]\n" + line + "\n", 1)
+        write_private(profile_file(kind), text)
+
+
+def reload_profiles():
+    run("nmcli", "connection", "reload")
+
+
+def bring_up(uid, iface, wait=45):
+    rc, _, err = run("nmcli", "-w", str(wait), "connection", "up", "uuid", uid, "ifname", iface,
+                     timeout=wait + 15)
+    return rc == 0, err
+
+
+def wifi_ready():
+    """Turn the radio on and wait until wlan0 can be used."""
+    run("nmcli", "radio", "wifi", "on")
+    for _ in range(20):
+        if device(WIFI_IF).get("state", 0) >= 30:
+            return
+        time.sleep(1)
+    raise Problem("The gateway's WiFi did not start")
+
+
+def restart_vpn():
+    """The VPN's route to its server is lost when the network changes; reconnect straight away."""
+    _, out, _ = run("systemctl", "list-units", "--plain", "--no-legend", "--type=service",
+                    "--state=active,activating", "openvpn-client@*")
+    for line in out.splitlines():
+        run("systemctl", "--no-block", "restart", line.split()[0])
+
+
+# ---- applying a change, with the way back ----------------------------------
+
+def snapshot():
+    folder = path("backup")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, 0o700)
+    for kind in PROFILES:
+        if has_profile(kind):
+            shutil.copy2(profile_file(kind), os.path.join(folder, kind))
+    # Written last: rollback only acts on a complete snapshot.
+    save("backup/state.json", {"radio": radio_on(), "wired": device(WIRED_IF).get("uuid", ""),
+                               "wifi": device(WIFI_IF).get("uuid", ""), "config": load("config.json")})
+
+
+def rollback(kind):
+    old = load("backup/state.json")
+    if old is None:
+        return  # nothing had been changed yet
+    for k in (("wired",) if kind == "wired" else ("wifi", "hotspot")):
+        kept = path("backup/" + k)
+        if os.path.exists(kept):
+            with open(kept) as f:
+                write_private(profile_file(k), f.read())
+        else:
+            remove(profile_file(k))
+    if kind == "wired":
+        reload_profiles()
+        if carrier(WIRED_IF) and not (old["wired"] and bring_up(old["wired"], WIRED_IF)[0]):
+            # The old profile is gone or doesn't work: automatic addressing is the safe default.
+            write_profile("wired", {"method": "auto"})
+            reload_profiles()
+            bring_up(PROFILES["wired"][1], WIRED_IF)
+    else:
+        if old["config"] is None:
+            remove(path("config.json"))
+        else:
+            save("config.json", old["config"])
+        reload_profiles()
+        if not old["radio"]:
+            run("nmcli", "radio", "wifi", "off")
+        else:
+            wifi_ready()
+            if old["wifi"]:
+                bring_up(old["wifi"], WIFI_IF)
+            else:
+                run("nmcli", "device", "disconnect", WIFI_IF)
+                run("nmcli", "device", "set", WIFI_IF, "autoconnect", "yes")
+    restart_vpn()
+
+
+def apply_wired(spec):
+    """Returns True if the change is in use now, False if it waits for a cable."""
+    write_profile("wired", spec)
+    reload_profiles()
+    if not carrier(WIRED_IF):
+        return False
+    ok, _ = bring_up(PROFILES["wired"][1], WIRED_IF)
+    if not ok or not connected(device(WIRED_IF)):
+        raise Problem("No address was given by the router" if spec["method"] == "auto"
+                      else "The fixed address could not be used (it may already be in use)")
+    return True
+
+
+def apply_wifi(spec):
+    mode = spec["mode"]
+    if mode == "off":
+        set_autoconnect("hotspot", False)
+        save("config.json", {"mode": "off"})
+        reload_profiles()
+        run("nmcli", "radio", "wifi", "off")
+        return
+    if mode == "hotspot":
+        write_profile("hotspot", spec, autoconnect=True)
+        set_autoconnect("wifi", False)
+        save("config.json", {"mode": "hotspot"})
+    else:
+        write_profile("wifi", spec, autoconnect=True)
+        set_autoconnect("hotspot", False)
+        save("config.json", {"mode": "client", "ssid": spec["ssid"], "fallback": spec["fallback"]})
+    reload_profiles()
+    wifi_ready()
+    run("nmcli", "device", "set", WIFI_IF, "autoconnect", "yes")
+    ok, err = bring_up(PROFILES["hotspot" if mode == "hotspot" else "wifi"][1], WIFI_IF)
+    if ok and connected(device(WIFI_IF)):
+        return
+    if mode == "hotspot":
+        raise Problem("The hotspot could not be started")
+    if re.search(r"secrets|password|supplicant", err, re.I):
+        raise Problem("Could not join %s: check the password" % spec["ssid"])
+    raise Problem("Could not join %s: check the name and password, and that it is in range" % spec["ssid"])
+
+
+def needs_confirmation(spec, wired, wifi):
+    """WiFi changes only need it when the gateway is being reached through WiFi as a client:
+    with the cable connected they can't cut anyone off, and leaving the hotspot always does."""
+    if spec["kind"] == "wired":
+        return True
+    if connected(wired):
+        return False
+    return bool(wifi.get("uuid")) and setting(wifi["uuid"], "802-11-wireless.mode") != "ap"
+
+
+def finish(t, kept, message):
+    t.update(state="kept" if kept else "reverted")
+    save("last.json", {"id": t["id"], "kind": t["kind"], "kept": kept, "message": message,
+                       "time": int(time.time())})
+    save("trial.json", t)
+    for name in ("confirm", "revert", "request.json"):
+        remove(path(name))
+    shutil.rmtree(path("backup"), ignore_errors=True)
+    log("%s change %s: %s" % (t["kind"], "kept" if kept else "reverted", message))
+
+
+def flagged(name, trial_id):
+    return load(name, {}).get("id") == trial_id
+
+
+def wait_for_confirmation(t, iface):
+    deadline = uptime() + CONFIRM_SECONDS
+    t.update(state="waiting", deadline=deadline, newAddress=split_cidr(device(iface).get("cidr"))[0])
+    save("trial.json", t)
+    while not flagged("confirm", t["id"]):
+        if flagged("revert", t["id"]):
+            raise Problem("Undone as requested")
+        if uptime() >= deadline:
+            raise Problem("The app could not reach the gateway with the new settings")
+        time.sleep(1)
+
+
+def do_trial():
+    lock = take_lock(wait=15)
+    t, spec = load("trial.json"), load("request.json")
+    if lock is None or not t or t["state"] != "scheduled" or not spec:
+        return
+    remove(path("request.json"))
+    time.sleep(2)  # let the reply reach the app first
+    kind = spec["kind"]
+    try:
+        wired, wifi = device(WIRED_IF), device(WIFI_IF)
+        confirm = needs_confirmation(spec, wired, wifi)
+        snapshot()
+        t["state"] = "applying"
+        save("trial.json", t)
+        if kind == "wired":
+            if not apply_wired(spec):
+                finish(t, True, "Saved. It will be used when the network cable is connected")
+                return
+        else:
+            apply_wifi(spec)
+        if kind == "wired" or not connected(wired):
+            restart_vpn()
+        if confirm:
+            wait_for_confirmation(t, WIRED_IF if kind == "wired" else WIFI_IF)
+        finish(t, True, "New settings are in use")
+    except Exception as e:
+        if isinstance(e, Problem):
+            text = str(e)
+        else:
+            text = "The change could not be made"
+            log("trial failed: %s: %s" % (type(e).__name__, e))
+        try:
+            rollback(kind)
+        except Exception as e2:
+            log("rollback problem: %s: %s" % (type(e2).__name__, e2))
+        finish(t, False, text + ". The previous settings are back in use")
+
+
+def background(command):
+    rc, _, err = run("systemd-run", "--quiet", "--collect", "--unit=xcis-gateway-" + command, SELF, command)
+    if rc != 0:
+        log("could not start %s: %s" % (command, err))
+        raise Problem("The gateway is busy; try again in a moment")
+
+
+def busy():
+    t = load("trial.json")
+    return bool(t) and t["state"] in ACTIVE_STATES
+
+
+def start_trial(spec):
+    lock = take_lock()
+    if lock is None or busy():
+        raise Problem("The gateway is busy with another change; try again in a moment")
+    for name in ("confirm", "revert"):
+        remove(path(name))
+    t = {"id": uuid.uuid4().hex, "kind": spec["kind"], "state": "scheduled", "boot": boot_id(), "since": uptime()}
+    save("request.json", spec)
+    save("trial.json", t)
+    lock.close()  # the background process takes it
+    try:
+        background("trial")
+    except Problem:
+        remove(path("trial.json"))
+        remove(path("request.json"))
+        raise
+    return {"result": "ok", "id": t["id"]}
+
+
+# ---- WiFi scan -------------------------------------------------------------
+
+def security_kind(text):
+    if not text or text == "--":
+        return "open"
+    if "802.1X" in text or "WEP" in text:
+        return "unsupported"
+    if "WPA1" in text or "WPA2" in text:
+        return "wpa-psk"
+    return "sae" if "WPA3" in text else "unsupported"
+
+
+def parse_networks(out):
+    best = {}
+    for line in out.splitlines():
+        parts = line.split(":", 2)  # the name is last because it may contain colons
+        if len(parts) < 3 or not parts[2] or not parts[0].isdigit():
+            continue
+        signal, ssid = int(parts[0]), parts[2]
+        if ssid not in best or signal > best[ssid]["signal"]:
+            best[ssid] = {"ssid": ssid, "signal": signal, "security": security_kind(parts[1])}
+    return sorted(best.values(), key=lambda n: -n["signal"])[:40]
+
+
+def list_networks():
+    return parse_networks(run("nmcli", "-w", "25", "-t", "-e", "no", "-f", "SIGNAL,SECURITY,SSID",
+                              "device", "wifi", "list", "ifname", WIFI_IF, "--rescan", "yes", timeout=40)[1])
+
+
+def do_scan():
+    lock = take_lock(wait=15)
+    nets = load("networks.json", {})
+    result = {"time": nets.get("time", 0), "list": nets.get("list", []), "error": "The gateway is busy"}
+    if lock is None:
+        save("networks.json", result)
+        return
+    was_on = radio_on()
+    try:
+        if not was_on:
+            run("nmcli", "device", "set", WIFI_IF, "autoconnect", "no")  # look only, don't join
+        wifi_ready()
+        found = list_networks()
+        if not found:
+            time.sleep(5)
+            found = list_networks()
+        result = {"time": int(time.time()), "list": found, "error": ""}
+    except Problem as e:
+        result["error"] = str(e)
+    finally:
+        if not was_on:
+            run("nmcli", "radio", "wifi", "off")
+            run("nmcli", "device", "set", WIFI_IF, "autoconnect", "yes")
+        save("networks.json", result)
+
+
+def start_scan():
+    r = device(WIFI_IF)
+    if r.get("uuid") and setting(r["uuid"], "802-11-wireless.mode") == "ap":
+        raise Problem("The gateway can't look for networks while its hotspot is on. Type the network's name instead")
+    lock = take_lock()
+    if lock is None or busy():
+        raise Problem("The gateway is busy; try again in a moment")
+    nets = load("networks.json", {})
+    nets.update(started=uptime(), boot=boot_id())
+    save("networks.json", nets)
+    lock.close()
+    background("scan")
+    return {"result": "ok"}
+
+
+# ---- every minute: unfinished changes, and the hotspot fallback ------------
+
+def do_watch():
+    lock = take_lock()
+    if lock is None:
+        return
+    t = load("trial.json")
+    if t and t["state"] in ACTIVE_STATES:
+        if t.get("boot") == boot_id() and uptime() - t["since"] < 20:
+            return  # only just started
+        # The Pi restarted, or the process died, in the middle of a change.
+        rollback(t["kind"])
+        finish(t, False, "The change was interrupted. The previous settings are back in use")
+        return
+    cfg = load("config.json", {})
+    if cfg.get("mode") != "client" or not cfg.get("fallback") or not has_profile("hotspot"):
+        remove(path("fallback.json"))
+        return
+    wifi, now = device(WIFI_IF), uptime()
+    fb = load("fallback.json", {})
+    if fb.get("boot") != boot_id():
+        fb = {"boot": boot_id()}
+    if wifi.get("uuid") == PROFILES["hotspot"][1]:
+        if now - fb.get("tried", 0) >= FALLBACK_RETRY and stations() == 0:
+            fb["tried"] = now
+            if bring_up(PROFILES["wifi"][1], WIFI_IF, 30)[0]:
+                log("rejoined WiFi; hotspot fallback off")
+                fb = {"boot": boot_id()}
+            else:
+                bring_up(PROFILES["hotspot"][1], WIFI_IF, 30)
+    elif connected(wifi):
+        fb = {"boot": boot_id()}
+    elif "missing" not in fb:
+        fb["missing"] = now
+    elif now - fb["missing"] >= FALLBACK_AFTER:
+        log("chosen WiFi not available; starting the hotspot")
+        fb["tried"] = now
+        bring_up(PROFILES["hotspot"][1], WIFI_IF, 30)
+    save("fallback.json", fb)
+
+
+# ---- requests --------------------------------------------------------------
+
+def do_reboot():
+    time.sleep(3)  # let the reply reach the app first
+    run("systemctl", "reboot")
+
+
+def start_reboot():
+    if busy():
+        raise Problem("A network change is in progress; wait for it to finish")
+    background("reboot")
+    return {"result": "ok", "bootId": boot_id()}
+
+
+def answer_trial(flag, trial_id):
+    t = load("trial.json")
+    if not t or t["id"] != trial_id or t["state"] != "waiting":
+        raise Problem("There is no change waiting to be confirmed")
+    save(flag, {"id": trial_id})
+    return {"result": "ok"}
+
+
+def handle(q):
+    req = q.get("req")
+    if req == "status":
+        return status()
+    actions = {
+        "scan": start_scan,
+        "setWired": lambda: start_trial(check_wired(q)),
+        "setWifi": lambda: start_trial(check_wifi(q)),
+        "confirm": lambda: answer_trial("confirm", q.get("id")),
+        "revert": lambda: answer_trial("revert", q.get("id")),
+        "reboot": start_reboot,
+    }
+    if not isinstance(req, str) or req not in actions:
+        raise Problem("Unknown request")
+    log("%s requested by %s" % (req, re.sub(r"[^\w.@-]", "_", str(q.get("user", "")))[:60]))
+    return actions[req]()
+
+
+def import_hotspot():
+    """First install: take over the name and password of the old AP-Setup hotspot, if there is one."""
+    if has_profile("hotspot"):
+        return
+    ssid = setting("AP-Setup", "802-11-wireless.ssid")
+    psk = setting("AP-Setup", "802-11-wireless-security.psk", secrets=True)
+    if ssid and psk:
+        write_profile("hotspot", {"ssid": check_ssid(ssid), "password": check_password(psk)}, autoconnect=False)
+        reload_profiles()
+        print("   Hotspot settings taken from AP-Setup (%s)" % ssid)
+
+
+def main():
+    command = sys.argv[1] if len(sys.argv) == 2 else ""
+    if os.geteuid() != 0:
+        sys.exit("xcis-gateway must run as root")
+    os.umask(0o077)
+    os.makedirs(STATE, 0o700, exist_ok=True)
+    if command == "api":
+        try:
+            q = json.loads(sys.stdin.read(8192))
+            reply = handle(q if isinstance(q, dict) else {})
+        except Problem as e:
+            reply = {"result": "error", "text": str(e)}
+        except ValueError:
+            reply = {"result": "error", "text": "Bad request"}
+        print(json.dumps(reply))
+        return
+    commands = {"trial": do_trial, "scan": do_scan, "reboot": do_reboot, "watch": do_watch,
+                "import-hotspot": import_hotspot}
+    if command not in commands:
+        sys.exit(__doc__)
+    commands[command]()
+
+
+if __name__ == "__main__":
+    main()

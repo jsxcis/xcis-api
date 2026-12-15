@@ -90,6 +90,17 @@
       <url-pattern>/xcisemailcsvrest</url-pattern>
    </servlet-mapping>
 
+   <!-- Gateway network settings and restart, admin only (checked in the servlet).
+        Needs the helper installed with WEB-INF/gateway/install.sh. -->
+   <servlet>
+      <servlet-name>XcisGatewayServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisGatewayServletRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisGatewayServletRest</servlet-name>
+      <url-pattern>/xcisgatewayrest</url-pattern>
+   </servlet-mapping>
+
    <servlet-mapping>
       <servlet-name>XcisTankServletRest</servlet-name>
       <url-pattern>/xcistankrest</url-pattern>
