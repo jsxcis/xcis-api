@@ -18,6 +18,12 @@ cat > "$rule" <<'RULE'
 tomcat ALL=(root) NOPASSWD: /usr/local/sbin/xcis-gateway api, /usr/bin/systemctl restart tomcat
 RULE
 visudo -cqf "$rule"
+# An existing problem would make the check below fail, so report it before adding anything.
+if ! check=$(visudo -c 2>&1); then
+  echo "The Pi's existing sudo files have a problem. Fix it, then run this again:" >&2
+  grep -v "parsed OK" <<< "$check" >&2 || true
+  exit 1
+fi
 install -o root -g root -m 440 "$rule" /etc/sudoers.d/zz-xcis-gateway
 visudo -cq || { rm -f /etc/sudoers.d/zz-xcis-gateway; echo "sudo rule rejected and removed" >&2; exit 1; }
 
