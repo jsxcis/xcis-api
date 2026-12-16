@@ -54,12 +54,36 @@ for unit in gateway-provision captive-portal; do
 done
 
 /usr/local/sbin/xcis-gateway import-hotspot
+/usr/local/sbin/xcis-gateway save-default-hotspot
+
+echo "5. Reset button on GPIO16: held for 20 seconds, it puts the network back to the default hotspot"
+cat > /etc/systemd/system/xcis-gateway-button.service <<'UNIT'
+[Unit]
+Description=XCIS gateway network reset button (GPIO16)
+After=NetworkManager.service
+[Service]
+ExecStart=/usr/local/sbin/xcis-gateway button
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
+UNIT
 systemctl daemon-reload
 systemctl enable --now xcis-gateway-watch.timer
+systemctl enable --quiet xcis-gateway-button.service
+systemctl restart xcis-gateway-button.service
 
-echo "5. Check that tomcat can use it without a password"
+echo "6. Check that tomcat can use it without a password"
 reply=$(runuser -u tomcat -- sudo -k -n /usr/local/sbin/xcis-gateway api <<< '{"req":"status"}' || true)
 case "$reply" in
-  *'"result": "ok"'*) echo "Installed and working." ;;
+  *'"result": "ok"'*) ;;
   *) echo "PROBLEM: the tomcat account can't run the helper. $reply" >&2; exit 1 ;;
 esac
+for _ in 1 2 3 4 5 6 7 8; do [ -f /run/xcis-gateway-button.json ] && break; sleep 1; done
+if [ ! -f /run/xcis-gateway-button.json ]; then
+  echo "PROBLEM: the reset button is not being watched (is GPIO16 used by something else?)" >&2
+  journalctl -u xcis-gateway-button -n 15 --no-pager >&2
+  exit 1
+fi
+echo "Installed and working."
+echo "To see the hotspot name and password the button puts back: sudo xcis-gateway default-hotspot"

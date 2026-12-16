@@ -18,14 +18,21 @@ does not confirm within CONFIRM_SECONDS (or applying fails, or the Pi restarts m
 old ones come back. Changes that cannot cut off the person making them are kept without
 confirmation. Passwords are never returned or logged.
 
-Other commands (root only, run by systemd): trial, scan, reboot, watch.
+Reset button: a momentary button between GPIO16 and ground. Held for RESET_HOLD_SECONDS it puts
+the network back to the default: hotspot on with its original name and password, and the wired
+network on automatic addressing. Logins, readings and other settings are not touched.
+
+Other commands (root only): trial, scan, reboot, watch, button (run by systemd), reset (what the
+button does), default-hotspot (show the name and password the button puts back).
 """
 import fcntl
+import glob
 import ipaddress
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import syslog
@@ -39,6 +46,11 @@ WIRED_IF, WIFI_IF = "eth0", "wlan0"
 CONFIRM_SECONDS = 120
 FALLBACK_AFTER = 90       # seconds without the chosen WiFi before the hotspot starts
 FALLBACK_RETRY = 600      # seconds between attempts to rejoin it
+RESET_PIN = 16            # GPIO number; the button connects it to ground (active low)
+RESET_HOLD_SECONDS = 20
+BUTTON_STATE = "/run/xcis-gateway-button.json"
+DEFAULT_HOTSPOT = "default-hotspot.json"
+ACT_LED = "/sys/class/leds/ACT"
 HOTSPOT_NET = ipaddress.ip_network("192.168.4.0/24")
 HOTSPOT_ADDR = "192.168.4.1/24"
 PROFILES = {
@@ -246,7 +258,7 @@ def status():
             "wired": wired, "wifi": wifi,
             "networks": {"scanning": scanning, "time": nets.get("time", 0), "list": nets.get("list", []),
                          "error": nets.get("error", "")},
-            "trial": trial_view(), "last": load("last.json")}
+            "trial": trial_view(), "last": load("last.json"), "button": button_state()}
 
 
 # ---- checking what was asked for -------------------------------------------
@@ -760,6 +772,187 @@ def do_watch():
     save("fallback.json", fb)
 
 
+# ---- reset to the default network ------------------------------------------
+
+def default_hotspot():
+    """The name and password the reset puts back: saved at install, else the current ones."""
+    saved = load(DEFAULT_HOTSPOT)
+    if saved:
+        return saved
+    if has_profile("hotspot"):
+        return {"ssid": setting(PROFILES["hotspot"][1], "802-11-wireless.ssid"),
+                "password": setting(PROFILES["hotspot"][1], "802-11-wireless-security.psk", secrets=True)}
+    return None
+
+
+def save_default_hotspot():
+    """Install: remember the original hotspot (AP-Setup), so a forgotten password can be undone."""
+    if load(DEFAULT_HOTSPOT):
+        return
+    spec = {"ssid": setting("AP-Setup", "802-11-wireless.ssid"),
+            "password": setting("AP-Setup", "802-11-wireless-security.psk", secrets=True)}
+    if not spec["ssid"] or not spec["password"]:
+        spec = default_hotspot()
+    if not spec or not spec["ssid"] or not spec["password"]:
+        sys.exit("There is no hotspot to use as the default. Set one in the app, then install again")
+    save(DEFAULT_HOTSPOT, {"ssid": check_ssid(spec["ssid"]), "password": check_password(spec["password"])})
+
+
+def show_default_hotspot():
+    spec = default_hotspot()
+    print("Name:     %s\nPassword: %s" % (spec["ssid"], spec["password"]) if spec else "Not set")
+
+
+def start_hotspot():
+    wifi_ready()
+    run("nmcli", "device", "set", WIFI_IF, "autoconnect", "yes")
+    ok, err = bring_up(PROFILES["hotspot"][1], WIFI_IF)
+    if not ok or not connected(device(WIFI_IF)):
+        raise Problem("The hotspot could not be started: " + err)
+
+
+def do_reset():
+    """The last resort, so it takes over from anything in progress and keeps going past problems."""
+    spec = default_hotspot()
+    if not spec:
+        log("reset: no default hotspot is known")
+        sys.exit(1)
+    log("resetting the network to the default")
+    for name in ("trial", "scan"):
+        run("systemctl", "stop", "xcis-gateway-%s.service" % name)
+    run("systemctl", "stop", "xcis-gateway-watch.service")
+    lock = take_lock(wait=20)
+    if lock is None:
+        log("reset: the lock is still held; carrying on without it")
+    for name in ("trial.json", "request.json", "confirm", "revert", "fallback.json"):
+        remove(path(name))
+    shutil.rmtree(path("backup"), ignore_errors=True)
+
+    write_profile("hotspot", spec, autoconnect=True)
+    write_profile("wired", {"method": "auto"})
+    set_autoconnect("wifi", False)  # kept, so it can be joined again without its password
+    save("config.json", {"mode": "hotspot"})
+    reload_profiles()
+    try:
+        try:
+            start_hotspot()
+        except Problem as e:
+            log("reset: %s; restarting NetworkManager and trying again" % e)
+            run("systemctl", "restart", "NetworkManager", timeout=90)
+            time.sleep(5)
+            start_hotspot()
+        kept, message = True, "The network was reset to the default with the button"
+    except Problem as e:
+        kept, message = False, "The reset could not start the hotspot. %s" % e
+    if carrier(WIRED_IF):
+        bring_up(PROFILES["wired"][1], WIRED_IF)
+    restart_vpn()
+    save("last.json", {"id": uuid.uuid4().hex, "kind": "reset", "kept": kept, "message": message,
+                       "time": int(time.time())})
+    log(message)
+    if not kept:
+        sys.exit(1)
+
+
+# ---- the reset button ------------------------------------------------------
+
+class HoldTimer:
+    """Says when the button has been held long enough. Fires once per press, and not for a
+    button already down when the service starts: a stuck one must not keep resetting the network."""
+
+    def __init__(self, seconds):
+        self.seconds, self.since, self.armed = seconds, None, False
+
+    def update(self, pressed, now):
+        if not pressed:
+            self.since, self.armed = None, True
+            return False
+        if not self.armed:
+            return False
+        if self.since is None:
+            self.since = now
+        if now - self.since < self.seconds:
+            return False
+        self.armed = False
+        return True
+
+
+def button_state():
+    try:
+        with open(BUTTON_STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"ready": False}
+
+
+def led(on_ms=None, off_ms=None):
+    """Blink the Pi's green ACT light, or with no times put it back to normal (SD card activity)."""
+    try:
+        with open(ACT_LED + "/trigger", "w") as f:
+            f.write("timer" if on_ms else "mmc0")
+        if on_ms:
+            for name, value in (("delay_on", on_ms), ("delay_off", off_ms)):
+                with open(ACT_LED + "/" + name, "w") as f:
+                    f.write(str(value))
+    except OSError:
+        pass  # only a light
+
+
+def header_gpio(gpiod):
+    """The chip with the Pi's header pins; its number differs between kernels."""
+    for chip_path in sorted(glob.glob("/dev/gpiochip*")):
+        with gpiod.Chip(chip_path) as chip:
+            if chip.get_info().label.startswith(("pinctrl-rp1", "pinctrl-bcm")):
+                return chip_path
+    raise Problem("The Pi's GPIO pins were not found")
+
+
+def do_button():
+    import gpiod  # only needed here; the rest must work without it
+    from gpiod.line import Bias, Direction, Value
+
+    def stop(*_):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, stop)
+
+    info = {"ready": True, "pressed": False, "presses": 0, "lastHold": 0}
+    settings = gpiod.LineSettings(direction=Direction.INPUT, bias=Bias.PULL_UP, active_low=True)
+    timer = HoldTimer(RESET_HOLD_SECONDS)
+    try:
+        with gpiod.request_lines(header_gpio(gpiod), consumer="xcis-reset-button",
+                                 config={RESET_PIN: settings}) as line:
+            write_private(BUTTON_STATE, json.dumps(info))
+            log("watching the reset button on GPIO%d" % RESET_PIN)
+            while True:
+                now = time.monotonic()
+                pressed = line.get_value(RESET_PIN) == Value.ACTIVE
+                fire = timer.update(pressed, now)
+                if pressed != info["pressed"]:
+                    if pressed:
+                        started = now
+                        info["presses"] += 1
+                        if timer.armed:
+                            led(250, 250)
+                    else:
+                        info["lastHold"] = round(now - started, 1)
+                        led()
+                        log("reset button released after %.1f seconds" % info["lastHold"])
+                    info["pressed"] = pressed
+                    write_private(BUTTON_STATE, json.dumps(info))
+                if fire:
+                    log("reset button held for %d seconds" % RESET_HOLD_SECONDS)
+                    led(60, 60)
+                    ok = run(SELF, "reset", timeout=300)[0] == 0
+                    if ok:
+                        led()
+                    else:
+                        led(1500, 500)  # slow blinks until the button is released
+                time.sleep(0.1)
+    finally:
+        led()
+        remove(BUTTON_STATE)
+
+
 # ---- requests --------------------------------------------------------------
 
 def do_reboot():
@@ -829,7 +1022,8 @@ def main():
         print(json.dumps(reply))
         return
     commands = {"trial": do_trial, "scan": do_scan, "reboot": do_reboot, "watch": do_watch,
-                "import-hotspot": import_hotspot}
+                "import-hotspot": import_hotspot, "save-default-hotspot": save_default_hotspot,
+                "default-hotspot": show_default_hotspot, "reset": do_reset, "button": do_button}
     if command not in commands:
         sys.exit(__doc__)
     commands[command]()
