@@ -55,8 +55,9 @@ done
 
 /usr/local/sbin/xcis-gateway import-hotspot
 /usr/local/sbin/xcis-gateway save-default-hotspot
+/usr/local/sbin/xcis-gateway name-hotspot
 
-echo "5. Reset button on GPIO16: held for 20 seconds, it puts the network back to the default hotspot"
+echo "5. Reset button on GPIO16: held for 20 seconds, it puts the network back to the default hotspot (XCIS_GW_...)"
 cat > /etc/systemd/system/xcis-gateway-button.service <<'UNIT'
 [Unit]
 Description=XCIS gateway network reset button (GPIO16)

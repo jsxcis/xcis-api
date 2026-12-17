@@ -19,11 +19,13 @@ old ones come back. Changes that cannot cut off the person making them are kept 
 confirmation. Passwords are never returned or logged.
 
 Reset button: a momentary button between GPIO16 and ground. Held for RESET_HOLD_SECONDS it puts
-the network back to the default: hotspot on with its original name and password, and the wired
-network on automatic addressing. Logins, readings and other settings are not touched.
+the network back to the default: hotspot on with the gateway's own name (XCIS_GW_ and the last
+digits of its wired MAC address) and the original password, and the wired network on automatic
+addressing. Logins, readings and other settings are not touched.
 
 Other commands (root only): trial, scan, reboot, watch, button (run by systemd), reset (what the
-button does), default-hotspot (show the name and password the button puts back).
+button does), default-hotspot (show the name and password the button puts back), name-hotspot
+(give the hotspot the gateway's own name, unless another was chosen in the app).
 """
 import fcntl
 import glob
@@ -50,6 +52,8 @@ RESET_PIN = 16            # GPIO number; the button connects it to ground (activ
 RESET_HOLD_SECONDS = 20
 BUTTON_STATE = "/run/xcis-gateway-button.json"
 DEFAULT_HOTSPOT = "default-hotspot.json"
+HOTSPOT_PREFIX = "XCIS_GW_"  # the default hotspot name: this, then the end of the wired MAC
+MAC_DIGITS = 4
 ACT_LED = "/sys/class/leds/ACT"
 HOTSPOT_NET = ipaddress.ip_network("192.168.4.0/24")
 HOTSPOT_ADDR = "192.168.4.1/24"
@@ -774,15 +778,62 @@ def do_watch():
 
 # ---- reset to the default network ------------------------------------------
 
+def gateway_name():
+    """This gateway's own hotspot name, e.g. XCIS_GW_8C88; None if no MAC address can be read."""
+    for iface in (WIRED_IF, WIFI_IF):
+        try:
+            with open("/sys/class/net/%s/address" % iface) as f:
+                digits = re.sub(r"[^0-9A-Fa-f]", "", f.read())
+        except OSError:
+            continue
+        if len(digits) == 12 and digits.strip("0"):
+            return HOTSPOT_PREFIX + digits[-MAC_DIGITS:].upper()
+    return None
+
+
 def default_hotspot():
-    """The name and password the reset puts back: saved at install, else the current ones."""
+    """What the reset puts back: the gateway's own name, and the password saved at install
+    (else the current one)."""
     saved = load(DEFAULT_HOTSPOT)
     if saved:
-        return saved
-    if has_profile("hotspot"):
-        return {"ssid": setting(PROFILES["hotspot"][1], "802-11-wireless.ssid"),
+        spec = dict(saved)
+    elif has_profile("hotspot"):
+        spec = {"ssid": setting(PROFILES["hotspot"][1], "802-11-wireless.ssid"),
                 "password": setting(PROFILES["hotspot"][1], "802-11-wireless-security.psk", secrets=True)}
-    return None
+    else:
+        return None
+    spec["ssid"] = gateway_name() or spec["ssid"]
+    return spec
+
+
+def name_hotspot():
+    """Install: give the hotspot the gateway's own name, unless someone chose a name in the app."""
+    name, uid = gateway_name(), PROFILES["hotspot"][1]
+    if not name or not has_profile("hotspot"):
+        return
+    current = setting(uid, "802-11-wireless.ssid")
+    if current == name:
+        return
+    old_defaults = ((load(DEFAULT_HOTSPOT) or {}).get("ssid"), setting("AP-Setup", "802-11-wireless.ssid"))
+    if current not in old_defaults:
+        print("   Hotspot name %s was chosen in the app, so it is kept (the button puts back %s)"
+              % (current, name))
+        return
+    password = setting(uid, "802-11-wireless-security.psk", secrets=True)
+    if not password:
+        return
+    lock = take_lock(wait=30)
+    if lock is None:
+        print("   A network change is in progress; run the installer again to rename the hotspot")
+        return
+    on = device(WIFI_IF).get("uuid") == uid
+    write_profile("hotspot", {"ssid": name, "password": password},
+                  autoconnect=setting(uid, "connection.autoconnect") == "yes")
+    reload_profiles()
+    if on:
+        bring_up(uid, WIFI_IF)
+    log("hotspot renamed from %s to %s" % (current, name))
+    print("   Hotspot renamed from %s to %s%s" % (current, name, " (devices on it must join again)" if on else ""))
 
 
 def save_default_hotspot():
@@ -1023,7 +1074,8 @@ def main():
         return
     commands = {"trial": do_trial, "scan": do_scan, "reboot": do_reboot, "watch": do_watch,
                 "import-hotspot": import_hotspot, "save-default-hotspot": save_default_hotspot,
-                "default-hotspot": show_default_hotspot, "reset": do_reset, "button": do_button}
+                "default-hotspot": show_default_hotspot, "name-hotspot": name_hotspot,
+                "reset": do_reset, "button": do_button}
     if command not in commands:
         sys.exit(__doc__)
     commands[command]()
