@@ -1,7 +1,7 @@
 # XCIS Notifications API — front-end spec
 
 Email notifications for device readings: tank level %, weather station temperature, Delta-T,
-humidity and pressure, wind sensor speed and gust, and rain gauge rain today.
+humidity and pressure, wind sensor speed, and rain gauge rain today.
 A user sets up a rule such as "email me when the Pool tank drops below 20%". The server checks
 readings every 60 seconds and emails the rule's recipients.
 
@@ -61,7 +61,6 @@ Each rule in a list has an `editable` boolean — use it to show/hide Edit and D
 | WSTN | humidity | humidity | % | 0–100 |
 | WSTN | pressure | pressure | hPa | 870–1090 |
 | WindSensor | windSpeed | wind speed | kts | 0–150 |
-| WindSensor | windGust | wind gust | kts | 0–150 |
 | RainGauge | rainToday | rain today | mm | 0–1000 |
 
 `typeName` is the device type as people say it ("weather station" for WSTN). The list is defined

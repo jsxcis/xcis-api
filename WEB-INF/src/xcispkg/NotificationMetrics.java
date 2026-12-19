@@ -188,7 +188,7 @@ public final class NotificationMetrics
 		new Metric("WSTN", "weather station", "humidity", "humidity", "humidity", "%", 0, 100),
 		new Metric("WSTN", "weather station", "pressure", "pressure", "pressure", "hPa", 870, 1090),
 		new Metric("WindSensor", "wind sensor", "windSpeed", "windSpeed", "wind speed", "kts", 0, 150),
-		new Metric("WindSensor", "wind sensor", "windGust", "windGust", "wind gust", "kts", 0, 150),
+		// No wind gust: windGust is the all-time record gust, so it only ever rises and a rule on it would never re-arm.
 		new Metric("RainGauge", "rain gauge", "rainToday", "rainDailyMM", "rain today", "mm", 0, 1000)
 	));
 
