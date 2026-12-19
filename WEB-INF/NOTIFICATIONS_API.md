@@ -1,6 +1,7 @@
 # XCIS Notifications API — front-end spec
 
-Email notifications for device readings. First (and currently only) reading: **Tank level %**.
+Email notifications for device readings: tank level %, weather station temperature, Delta-T,
+humidity and pressure, wind sensor speed and gust, and rain gauge rain today.
 A user sets up a rule such as "email me when the Pool tank drops below 20%". The server checks
 readings every 60 seconds and emails the rule's recipients.
 
@@ -46,10 +47,25 @@ Each rule in a list has an `editable` boolean — use it to show/hide Edit and D
 ```
 ```json
 {"status":"ok","metrics":[
-  {"deviceType":"Tank","metric":"level","label":"level","unit":"%","min":0,"max":100,"operators":["BELOW","ABOVE"]}
+  {"deviceType":"Tank","typeName":"tank","metric":"level","label":"level","unit":"%","min":0,"max":100,"operators":["BELOW","ABOVE"]},
+  {"deviceType":"WSTN","typeName":"weather station","metric":"temperature","label":"temperature","unit":"°C","min":-30,"max":60,"operators":["BELOW","ABOVE"]},
+  ...
 ]}
 ```
-More device types will be added to this list later; build the form from it rather than hard-coding Tank.
+| deviceType | metric | label | unit | range |
+|---|---|---|---|---|
+| Tank | level | level | % | 0–100 |
+| WSTN | temperature | temperature | °C | -30–60 |
+| WSTN | deltaT | Delta-T | °C | 0–30 (worked out from temperature, humidity and pressure) |
+| WSTN | humidity | humidity | % | 0–100 |
+| WSTN | pressure | pressure | hPa | 870–1090 |
+| WindSensor | windSpeed | wind speed | kts | 0–150 |
+| WindSensor | windGust | wind gust | kts | 0–150 |
+| RainGauge | rainToday | rain today | mm | 0–1000 |
+
+`typeName` is the device type as people say it ("weather station" for WSTN). The list is defined
+in `NotificationMetrics.java`; build the form from it rather than hard-coding device types.
+Rules also carry `label` and `typeName` for their metric.
 
 ### `list` — rules
 ```json

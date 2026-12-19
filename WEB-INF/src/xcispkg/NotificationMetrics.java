@@ -1,5 +1,7 @@
 package xcispkg;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -15,43 +17,78 @@ import org.json.JSONObject;
  * holds the current reading, and the range a threshold may take. The checker,
  * servlet and emails pick it up from here. Column names come only from this
  * list, never from a request, so they are safe to put into SQL.
+ *
+ * A reading worked out from several columns (Delta-T) lists them all and gives
+ * a Reader that computes the value from the selected row.
  */
 public final class NotificationMetrics
 {
 	public static final String BELOW = "BELOW";
 	public static final String ABOVE = "ABOVE";
 
+	/** Computes a reading from the columns a metric selects. Returns null when it can't be worked out. */
+	public interface Reader
+	{
+		Double read(ResultSet rs) throws SQLException;
+	}
+
 	public static final class Metric
 	{
 		public final String deviceType;  // device.deviceType, e.g. "Tank"
+		public final String typeName;    // how people call the device type, e.g. "weather station"
 		public final String key;         // notification_rule.metric, e.g. "level"
-		public final String column;      // device table column with the current reading
+		public final String columns;     // device table column(s) the reading comes from (SQL select list)
 		public final String label;       // used in emails and the UI, e.g. "level"
 		public final String unit;        // e.g. "%"
 		public final double min;
 		public final double max;
+		private final Reader reader;
 
-		Metric(String deviceType, String key, String column, String label, String unit, double min, double max)
+		Metric(String deviceType, String typeName, String key, String column, String label, String unit,
+				double min, double max)
+		{
+			this(deviceType, typeName, key, column, label, unit, min, max, rs -> parse(rs.getString(column)));
+		}
+
+		Metric(String deviceType, String typeName, String key, String columns, String label, String unit,
+				double min, double max, Reader reader)
 		{
 			this.deviceType = deviceType;
+			this.typeName = typeName;
 			this.key = key;
-			this.column = column;
+			this.columns = columns;
 			this.label = label;
 			this.unit = unit;
 			this.min = min;
 			this.max = max;
+			this.reader = reader;
 		}
 
+		/** The current reading from a row that selected this metric's columns, or null. */
+		public Double read(ResultSet rs) throws SQLException
+		{
+			Double v = reader.read(rs);
+			return v == null || v.isNaN() || v.isInfinite() ? null : v;
+		}
+
+		/** "20%", "22.5\u00B0C", "25 kts": a space before units that are words. */
 		public String format(double value)
 		{
 			String n = (value == Math.rint(value)) ? String.valueOf((long) value) : String.format("%.1f", value);
-			return n + unit;
+			return n + (!unit.isEmpty() && Character.isLetter(unit.charAt(0)) ? " " : "") + unit;
+		}
+
+		/** "All weather stations" */
+		public String allDevices()
+		{
+			return "All " + typeName + (typeName.matches(".*(s|x|ch|sh)$") ? "es" : "s");
 		}
 
 		public JSONObject toJSON()
 		{
 			JSONObject o = new JSONObject();
 			o.put("deviceType", deviceType);
+			o.put("typeName", typeName);
 			o.put("metric", key);
 			o.put("label", label);
 			o.put("unit", unit);
@@ -62,8 +99,19 @@ public final class NotificationMetrics
 		}
 	}
 
+	private static final String DEG_C = "\u00B0C";
+
 	private static final List<Metric> METRICS = Collections.unmodifiableList(Arrays.asList(
-		new Metric("Tank", "level", "deviceLevel", "level", "%", 0, 100)
+		new Metric("Tank", "tank", "level", "deviceLevel", "level", "%", 0, 100),
+		new Metric("WSTN", "weather station", "temperature", "temperature", "temperature", DEG_C, -30, 60),
+		new Metric("WSTN", "weather station", "deltaT", "temperature, humidity, pressure", "Delta-T", DEG_C, 0, 30,
+			rs -> deltaT(parse(rs.getString("temperature")), parse(rs.getString("humidity")),
+				parse(rs.getString("pressure")))),
+		new Metric("WSTN", "weather station", "humidity", "humidity", "humidity", "%", 0, 100),
+		new Metric("WSTN", "weather station", "pressure", "pressure", "pressure", "hPa", 870, 1090),
+		new Metric("WindSensor", "wind sensor", "windSpeed", "windSpeed", "wind speed", "kts", 0, 150),
+		new Metric("WindSensor", "wind sensor", "windGust", "windGust", "wind gust", "kts", 0, 150),
+		new Metric("RainGauge", "rain gauge", "rainToday", "rainDailyMM", "rain today", "mm", 0, 1000)
 	));
 
 	private NotificationMetrics() { }
@@ -82,6 +130,50 @@ public final class NotificationMetrics
 			if (m.deviceType.equalsIgnoreCase(deviceType) && m.key.equalsIgnoreCase(key)) return m;
 		}
 		return null;
+	}
+
+	/** A number from a text column, or null if it isn't one. */
+	static Double parse(String s)
+	{
+		if (s == null) return null;
+		try
+		{
+			double d = Double.parseDouble(s.trim());
+			return Double.isNaN(d) || Double.isInfinite(d) ? null : d;
+		}
+		catch (NumberFormatException e)
+		{
+			return null;
+		}
+	}
+
+	private static double saturationVapourPressure(double tempC)
+	{
+		return 6.112 * Math.exp(17.62 * tempC / (243.12 + tempC));
+	}
+
+	/**
+	 * Delta-T (dry bulb minus wet bulb, \u00B0C) to 1 decimal place, or null without a
+	 * temperature and humidity. The same calculation as the app's delta-t.ts: the
+	 * wet bulb solves e = es(Tw) - 6.6e-4 (1 + 0.00115 Tw) P (T - Tw) by bisection,
+	 * with sea-level pressure when the station doesn't report a usable one.
+	 */
+	static Double deltaT(Double tempC, Double humidity, Double pressureHpa)
+	{
+		if (tempC == null || humidity == null || humidity <= 0 || humidity > 100) return null;
+		double t = tempC;
+		double p = pressureHpa != null && pressureHpa > 300 && pressureHpa < 1100 ? pressureHpa : 1013.25;
+		double vapour = humidity / 100 * saturationVapourPressure(t);
+		double low = t - 60;
+		double high = t;
+		for (int i = 0; i < 60; i++)
+		{
+			double mid = (low + high) / 2;
+			double gap = saturationVapourPressure(mid) - 6.6e-4 * (1 + 0.00115 * mid) * p * (t - mid) - vapour;
+			if (gap > 0) high = mid; else low = mid;
+		}
+		double wetBulb = (low + high) / 2;
+		return Math.max(0, Math.round((t - wetBulb) * 10) / 10.0);
 	}
 
 	public static boolean isOperator(String op)

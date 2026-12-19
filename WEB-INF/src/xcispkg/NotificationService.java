@@ -125,7 +125,12 @@ public final class NotificationService
 		String triggered = rs.getString("triggeredDevices");
 		o.put("triggeredDevices", triggered == null ? new JSONArray() : new JSONArray(triggered.split(",")));
 		Metric m = NotificationMetrics.find(rs.getString("deviceType"), rs.getString("metric"));
-		if (m != null) o.put("unit", m.unit);
+		if (m != null)
+		{
+			o.put("unit", m.unit);
+			o.put("label", m.label);
+			o.put("typeName", m.typeName);
+		}
 		o.put("editable", admin || (!allUsers && user.equals(owner)));
 		return o;
 	}
@@ -195,7 +200,7 @@ public final class NotificationService
 				deviceName = deviceName(con, deviceID, metric.deviceType);
 				if (deviceName == null)
 				{
-					throw new RequestException(400, "No " + metric.deviceType + " device with deviceID " + deviceID);
+					throw new RequestException(400, "No " + metric.typeName + " with deviceID " + deviceID);
 				}
 			}
 			if (targetUser != null && !userExists(con, targetUser))
@@ -206,7 +211,7 @@ public final class NotificationService
 			String ruleName = text(in, "ruleName", null);
 			if (ruleName == null)
 			{
-				ruleName = (deviceName != null ? deviceName : "All " + metric.deviceType + "s") + " " + metric.label
+				ruleName = (deviceName != null ? deviceName : metric.allDevices()) + " " + metric.label
 					+ " " + operator.toLowerCase() + " " + metric.format(threshold);
 			}
 			if (ruleName.length() > 64) ruleName = ruleName.substring(0, 64);
@@ -475,8 +480,8 @@ public final class NotificationService
 				+ rule.deviceType + " " + rule.metric + ", skipped");
 			return 0;
 		}
-		// metric.column comes from NotificationMetrics, not from user input.
-		String sql = "SELECT deviceID, deviceName, " + metric.column + " AS reading, deviceStatusDate,"
+		// metric.columns comes from NotificationMetrics, not from user input.
+		String sql = "SELECT deviceID, deviceName, " + metric.columns + ", deviceStatusDate,"
 			+ " TIMESTAMPDIFF(MINUTE, deviceStatusDate, NOW()) AS ageMinutes"
 			+ " FROM device WHERE deviceType = ? AND deviceStatus = 'Active'"
 			+ (rule.deviceID != null ? " AND deviceID = ?" : "");
@@ -489,7 +494,7 @@ public final class NotificationService
 			{
 				while (rs.next())
 				{
-					Double value = parse(rs.getString("reading"));
+					Double value = metric.read(rs);
 					if (value == null) continue;
 					int age = rs.getInt("ageMinutes");
 					boolean unknownAge = rs.wasNull();
@@ -579,7 +584,7 @@ public final class NotificationService
 	{
 		String name = deviceName != null && !deviceName.isBlank() ? deviceName : "Device " + deviceID;
 		String direction = NotificationMetrics.BELOW.equals(rule.operator) ? "below" : "above";
-		String type = metric.deviceType.toLowerCase();
+		String type = metric.typeName;
 		String subject = "[XCIS " + server + "] " + (reminder ? "Reminder: " : "") + name + " " + type + " "
 			+ metric.label + " is " + metric.format(value) + " (" + direction + " " + metric.format(rule.threshold) + ")";
 		if (subject.length() > 200) subject = subject.substring(0, 200);
@@ -605,7 +610,8 @@ public final class NotificationService
 			}
 			attempted++;
 			String body = "Hello " + r.displayName() + ",\n\n"
-				+ metric.deviceType + " \"" + name + "\" (device " + deviceID + ") " + metric.label + " is "
+				+ Character.toUpperCase(metric.typeName.charAt(0)) + metric.typeName.substring(1)
+				+ " \"" + name + "\" (device " + deviceID + ") " + metric.label + " is "
 				+ metric.format(value) + ", which is " + direction + " the notification level of "
 				+ metric.format(rule.threshold) + ".\n\n"
 				+ "Reading taken: " + (readingTime == null ? "unknown" : readingTime) + "\n"
@@ -773,20 +779,6 @@ public final class NotificationService
 		catch (Exception e)
 		{
 			return def;
-		}
-	}
-
-	private static Double parse(String s)
-	{
-		if (s == null) return null;
-		try
-		{
-			double d = Double.parseDouble(s.trim());
-			return Double.isNaN(d) || Double.isInfinite(d) ? null : d;
-		}
-		catch (NumberFormatException e)
-		{
-			return null;
 		}
 	}
 
