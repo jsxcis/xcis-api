@@ -57,6 +57,7 @@ Each rule in a list has an `editable` boolean — use it to show/hide Edit and D
 | Tank | level | level | % | 0–100 |
 | WSTN | temperature | temperature | °C | -30–60 |
 | WSTN | deltaT | Delta-T | °C | 0–30 (worked out from temperature, humidity and pressure) |
+| WSTN | spraying | spraying conditions | °C | band: Delta-T 2–8 °C is ideal (see below) |
 | WSTN | humidity | humidity | % | 0–100 |
 | WSTN | pressure | pressure | hPa | 870–1090 |
 | WindSensor | windSpeed | wind speed | kts | 0–150 |
@@ -66,6 +67,14 @@ Each rule in a list has an `editable` boolean — use it to show/hide Edit and D
 `typeName` is the device type as people say it ("weather station" for WSTN). The list is defined
 in `NotificationMetrics.java`; build the form from it rather than hard-coding device types.
 Rules also carry `label` and `typeName` for their metric.
+
+**Band metrics** (`spraying`) watch whether a quantity is inside a range. They also have
+`choices` (`[{"operator":"ABOVE","label":"become ideal"},{"operator":"BELOW","label":"are no longer ideal"}]`),
+`fixedThreshold` (0), `defaultRearmMargin` (0.5) and `band` (`{"quantity":"Delta-T","low":2,"high":8,"inside":"ideal"}`).
+Show the choices instead of Below/Above and a threshold. The server always saves threshold 0: the
+reading is how far Delta-T is inside the band (negative outside), so the re-arm margin is in °C.
+Their rules carry `conditionLabel` ("ideal" / "not ideal"), and their emails say
+"Spraying conditions at Pymble are now ideal (Delta-T 5.2°C)".
 
 ### `list` — rules
 ```json

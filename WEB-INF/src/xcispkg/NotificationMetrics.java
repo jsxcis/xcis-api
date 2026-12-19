@@ -20,6 +20,12 @@ import org.json.JSONObject;
  *
  * A reading worked out from several columns (Delta-T) lists them all and gives
  * a Reader that computes the value from the selected row.
+ *
+ * A band metric (spraying conditions) watches whether a quantity is inside a
+ * range. Its reading is how far the quantity is inside the band (negative when
+ * outside), so ABOVE 0 means "inside" and BELOW 0 "outside", and the re-arm
+ * margin still works in the quantity's units. Its threshold is always 0 and its
+ * emails have their own wording.
  */
 public final class NotificationMetrics
 {
@@ -32,6 +38,31 @@ public final class NotificationMetrics
 		Double read(ResultSet rs) throws SQLException;
 	}
 
+	/** The range a band metric watches, e.g. Delta-T 2 to 8 \u00B0C for spraying. */
+	public static final class Band
+	{
+		public final String quantity;   // e.g. "Delta-T"
+		public final double low;
+		public final double high;
+		public final String inside;     // e.g. "ideal"
+		private final Reader reader;    // the quantity itself
+
+		Band(String quantity, double low, double high, String inside, Reader reader)
+		{
+			this.quantity = quantity;
+			this.low = low;
+			this.high = high;
+			this.inside = inside;
+			this.reader = reader;
+		}
+
+		/** How far the quantity is inside the band: positive inside, negative outside. */
+		Double margin(Double value)
+		{
+			return value == null ? null : Math.min(value - low, high - value);
+		}
+	}
+
 	public static final class Metric
 	{
 		public final String deviceType;  // device.deviceType, e.g. "Tank"
@@ -42,6 +73,7 @@ public final class NotificationMetrics
 		public final String unit;        // e.g. "%"
 		public final double min;
 		public final double max;
+		public final Band band;          // null except for band metrics
 		private final Reader reader;
 
 		Metric(String deviceType, String typeName, String key, String column, String label, String unit,
@@ -53,6 +85,19 @@ public final class NotificationMetrics
 		Metric(String deviceType, String typeName, String key, String columns, String label, String unit,
 				double min, double max, Reader reader)
 		{
+			this(deviceType, typeName, key, columns, label, unit, min, max, reader, null);
+		}
+
+		/** A band metric: its reading is the band margin of the band's quantity. */
+		Metric(String deviceType, String typeName, String key, String columns, String label, String unit,
+				double min, double max, Band band)
+		{
+			this(deviceType, typeName, key, columns, label, unit, min, max, rs -> band.margin(band.reader.read(rs)), band);
+		}
+
+		private Metric(String deviceType, String typeName, String key, String columns, String label, String unit,
+				double min, double max, Reader reader, Band band)
+		{
 			this.deviceType = deviceType;
 			this.typeName = typeName;
 			this.key = key;
@@ -62,6 +107,21 @@ public final class NotificationMetrics
 			this.min = min;
 			this.max = max;
 			this.reader = reader;
+			this.band = band;
+		}
+
+		/** For a band metric, the quantity itself (e.g. Delta-T) from the row; otherwise null. */
+		public Double quantity(ResultSet rs) throws SQLException
+		{
+			if (band == null) return null;
+			Double v = band.reader.read(rs);
+			return v == null || v.isNaN() || v.isInfinite() ? null : v;
+		}
+
+		/** A band rule's condition: "ideal" for ABOVE, "not ideal" for BELOW. */
+		public String bandCondition(String operator)
+		{
+			return (BELOW.equals(operator) ? "not " : "") + band.inside;
 		}
 
 		/** The current reading from a row that selected this metric's columns, or null. */
@@ -95,18 +155,36 @@ public final class NotificationMetrics
 			o.put("min", min);
 			o.put("max", max);
 			o.put("operators", new JSONArray(Arrays.asList(BELOW, ABOVE)));
+			if (band != null)
+			{
+				// The app shows these choices instead of Below/Above and a threshold.
+				JSONArray choices = new JSONArray();
+				choices.put(new JSONObject().put("operator", ABOVE).put("label", "become " + band.inside));
+				choices.put(new JSONObject().put("operator", BELOW).put("label", "are no longer " + band.inside));
+				o.put("operators", new JSONArray(Arrays.asList(ABOVE, BELOW)));
+				o.put("choices", choices);
+				o.put("fixedThreshold", 0);
+				o.put("defaultRearmMargin", 0.5);
+				o.put("band", new JSONObject().put("quantity", band.quantity).put("low", band.low)
+					.put("high", band.high).put("inside", band.inside));
+			}
 			return o;
 		}
 	}
 
 	private static final String DEG_C = "\u00B0C";
 
+	private static final Reader DELTA_T = rs -> deltaT(parse(rs.getString("temperature")),
+		parse(rs.getString("humidity")), parse(rs.getString("pressure")));
+
 	private static final List<Metric> METRICS = Collections.unmodifiableList(Arrays.asList(
 		new Metric("Tank", "tank", "level", "deviceLevel", "level", "%", 0, 100),
 		new Metric("WSTN", "weather station", "temperature", "temperature", "temperature", DEG_C, -30, 60),
 		new Metric("WSTN", "weather station", "deltaT", "temperature, humidity, pressure", "Delta-T", DEG_C, 0, 30,
-			rs -> deltaT(parse(rs.getString("temperature")), parse(rs.getString("humidity")),
-				parse(rs.getString("pressure")))),
+			DELTA_T),
+		// Spraying: Delta-T 2 to 8 \u00B0C is ideal (GRDC guide).
+		new Metric("WSTN", "weather station", "spraying", "temperature, humidity, pressure", "spraying conditions",
+			DEG_C, -30, 30, new Band("Delta-T", 2, 8, "ideal", DELTA_T)),
 		new Metric("WSTN", "weather station", "humidity", "humidity", "humidity", "%", 0, 100),
 		new Metric("WSTN", "weather station", "pressure", "pressure", "pressure", "hPa", 870, 1090),
 		new Metric("WindSensor", "wind sensor", "windSpeed", "windSpeed", "wind speed", "kts", 0, 150),

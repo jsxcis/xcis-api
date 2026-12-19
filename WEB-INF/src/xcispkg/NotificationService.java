@@ -130,6 +130,7 @@ public final class NotificationService
 			o.put("unit", m.unit);
 			o.put("label", m.label);
 			o.put("typeName", m.typeName);
+			if (m.band != null) o.put("conditionLabel", m.bandCondition(rs.getString("operator")));
 		}
 		o.put("editable", admin || (!allUsers && user.equals(owner)));
 		return o;
@@ -154,14 +155,15 @@ public final class NotificationService
 		{
 			throw new RequestException(400, "operator must be BELOW or ABOVE");
 		}
-		if (!in.has("threshold")) throw new RequestException(400, "threshold is required");
-		double threshold = number(in, "threshold", Double.NaN);
+		// A band metric (spraying conditions) always uses threshold 0: inside or outside the band.
+		if (metric.band == null && !in.has("threshold")) throw new RequestException(400, "threshold is required");
+		double threshold = metric.band != null ? 0 : number(in, "threshold", Double.NaN);
 		if (Double.isNaN(threshold) || threshold < metric.min || threshold > metric.max)
 		{
 			throw new RequestException(400, "threshold must be between " + metric.format(metric.min)
 				+ " and " + metric.format(metric.max));
 		}
-		double rearmMargin = number(in, "rearmMargin", 2.0);
+		double rearmMargin = number(in, "rearmMargin", metric.band != null ? 0.5 : 2.0);
 		if (Double.isNaN(rearmMargin) || rearmMargin < 0 || rearmMargin > (metric.max - metric.min))
 		{
 			throw new RequestException(400, "rearmMargin must be 0 or more");
@@ -211,8 +213,9 @@ public final class NotificationService
 			String ruleName = text(in, "ruleName", null);
 			if (ruleName == null)
 			{
-				ruleName = (deviceName != null ? deviceName : metric.allDevices()) + " " + metric.label
-					+ " " + operator.toLowerCase() + " " + metric.format(threshold);
+				ruleName = (deviceName != null ? deviceName : metric.allDevices()) + " " + metric.label + " "
+					+ (metric.band != null ? metric.bandCondition(operator)
+						: operator.toLowerCase() + " " + metric.format(threshold));
 			}
 			if (ruleName.length() > 64) ruleName = ruleName.substring(0, 64);
 
@@ -500,20 +503,23 @@ public final class NotificationService
 					boolean unknownAge = rs.wasNull();
 					if (staleHours > 0 && (unknownAge || age > staleHours * 60)) continue;
 					readings.add(new Object[] {
-						rs.getString("deviceID"), rs.getString("deviceName"), value, time(rs, "deviceStatusDate") });
+						rs.getString("deviceID"), rs.getString("deviceName"), value, time(rs, "deviceStatusDate"),
+						metric.quantity(rs) });
 				}
 			}
 		}
 		int sent = 0;
 		for (Object[] r : readings)
 		{
-			sent += checkReading(con, rule, metric, (String) r[0], (String) r[1], (Double) r[2], (String) r[3], server);
+			sent += checkReading(con, rule, metric, (String) r[0], (String) r[1], (Double) r[2], (String) r[3],
+				(Double) r[4], server);
 		}
 		return sent;
 	}
 
+	/** quantity: for a band metric, the quantity itself (e.g. Delta-T) for the email; otherwise null. */
 	private static int checkReading(Connection con, Rule rule, Metric metric, String deviceID, String deviceName,
-			double value, String readingTime, String server) throws SQLException
+			double value, String readingTime, Double quantity, String server) throws SQLException
 	{
 		boolean below = NotificationMetrics.BELOW.equals(rule.operator);
 		boolean breached = below ? value < rule.threshold : value > rule.threshold;
@@ -564,7 +570,8 @@ public final class NotificationService
 			return 0;
 		}
 
-		int[] result = notifyRecipients(con, rule, metric, deviceID, deviceName, value, readingTime, server, reminder);
+		int[] result = notifyRecipients(con, rule, metric, deviceID, deviceName, value, readingTime, quantity,
+			server, reminder);
 		int sent = result[0];
 		int attempted = result[1];
 		if (sent > 0 || attempted == 0)
@@ -580,22 +587,60 @@ public final class NotificationService
 
 	/** Returns {emails sent, emails attempted}. */
 	private static int[] notifyRecipients(Connection con, Rule rule, Metric metric, String deviceID, String deviceName,
-			double value, String readingTime, String server, boolean reminder) throws SQLException
+			double value, String readingTime, Double quantity, String server, boolean reminder) throws SQLException
 	{
 		String name = deviceName != null && !deviceName.isBlank() ? deviceName : "Device " + deviceID;
-		String direction = NotificationMetrics.BELOW.equals(rule.operator) ? "below" : "above";
+		boolean below = NotificationMetrics.BELOW.equals(rule.operator);
+		String direction = below ? "below" : "above";
 		String type = metric.typeName;
-		String subject = "[XCIS " + server + "] " + (reminder ? "Reminder: " : "") + name + " " + type + " "
-			+ metric.label + " is " + metric.format(value) + " (" + direction + " " + metric.format(rule.threshold) + ")";
-		if (subject.length() > 200) subject = subject.substring(0, 200);
+		String typeTitle = Character.toUpperCase(type.charAt(0)) + type.substring(1);
+		String reminderText = rule.repeatHours > 0
+			? "You will be reminded every " + rule.repeatHours + " hour" + (rule.repeatHours == 1 ? "" : "s") : null;
+		String subject;
+		String headline;
+		String next;
+		String footnote = "";
+		// What the log records: a band metric's quantity (e.g. Delta-T) rather than its band margin.
+		double logged = quantity != null ? quantity : value;
 
-		double rearmAt = NotificationMetrics.BELOW.equals(rule.operator)
-			? rule.threshold + rule.rearmMargin : rule.threshold - rule.rearmMargin;
-		String next = rule.repeatHours > 0
-			? "You will be reminded every " + rule.repeatHours + " hour" + (rule.repeatHours == 1 ? "" : "s")
-				+ " while it stays " + direction + " " + metric.format(rule.threshold) + "."
-			: "You won't be emailed about this again until the " + metric.label + " is back "
-				+ (NotificationMetrics.BELOW.equals(rule.operator) ? "above " : "below ") + metric.format(rearmAt) + ".";
+		if (metric.band != null)
+		{
+			// Spraying conditions: "now ideal" (ABOVE) or "no longer ideal" (BELOW).
+			NotificationMetrics.Band band = metric.band;
+			String range = metric.format(band.low).replace(metric.unit, "").trim() + " to " + metric.format(band.high);
+			String reading = band.quantity + " " + (quantity == null ? "unknown" : metric.format(quantity));
+			String state = below ? "no longer " + band.inside : "now " + band.inside;
+			String label = Character.toUpperCase(metric.label.charAt(0)) + metric.label.substring(1);
+			subject = "[XCIS " + server + "] " + (reminder ? "Reminder: " : "") + label + " at " + name
+				+ " are " + state + " (" + reading + ")";
+			headline = label + " at " + type + " \"" + name + "\" (device " + deviceID + ") are " + state + ": "
+				+ reading + ", " + (below ? "outside" : "inside") + " the " + band.inside + " range of " + range + ".";
+			double m = rule.rearmMargin;
+			String rearm = below
+				? "back inside the " + band.inside + " range (" + band.quantity + " "
+					+ metric.format(band.low + m).replace(metric.unit, "").trim() + " to " + metric.format(band.high - m) + ")"
+				: "outside the " + band.inside + " range (" + band.quantity + " below " + metric.format(band.low - m)
+					+ " or above " + metric.format(band.high + m) + ")";
+			next = reminderText != null
+				? reminderText + " while they stay " + (below ? "not " : "") + band.inside + "."
+				: "You won't be emailed about this again until conditions have been " + rearm
+					+ " and then " + (below ? "leave it" : "come back into it") + " again.";
+			footnote = band.quantity + " is a guide only: always follow the product label.\n\n";
+		}
+		else
+		{
+			subject = "[XCIS " + server + "] " + (reminder ? "Reminder: " : "") + name + " " + type + " "
+				+ metric.label + " is " + metric.format(value) + " (" + direction + " " + metric.format(rule.threshold) + ")";
+			headline = typeTitle + " \"" + name + "\" (device " + deviceID + ") " + metric.label + " is "
+				+ metric.format(value) + ", which is " + direction + " the notification level of "
+				+ metric.format(rule.threshold) + ".";
+			double rearmAt = below ? rule.threshold + rule.rearmMargin : rule.threshold - rule.rearmMargin;
+			next = reminderText != null
+				? reminderText + " while it stays " + direction + " " + metric.format(rule.threshold) + "."
+				: "You won't be emailed about this again until the " + metric.label + " is back "
+					+ (below ? "above " : "below ") + metric.format(rearmAt) + ".";
+		}
+		if (subject.length() > 200) subject = subject.substring(0, 200);
 
 		List<Recipient> recipients = recipients(con, rule.allUsers, rule.userID);
 		int sent = 0;
@@ -605,30 +650,28 @@ public final class NotificationService
 		{
 			if (r.email == null)
 			{
-				log(con, rule.ruleID, deviceID, deviceName, r, subject, value, "SKIPPED", "User has no email address");
+				log(con, rule.ruleID, deviceID, deviceName, r, subject, logged, "SKIPPED", "User has no email address");
 				continue;
 			}
 			attempted++;
 			String body = "Hello " + r.displayName() + ",\n\n"
-				+ Character.toUpperCase(metric.typeName.charAt(0)) + metric.typeName.substring(1)
-				+ " \"" + name + "\" (device " + deviceID + ") " + metric.label + " is "
-				+ metric.format(value) + ", which is " + direction + " the notification level of "
-				+ metric.format(rule.threshold) + ".\n\n"
+				+ headline + "\n\n"
 				+ "Reading taken: " + (readingTime == null ? "unknown" : readingTime) + "\n"
 				+ "Notification:  " + rule.ruleName + "\n"
 				+ "Site:          " + server + "\n\n"
 				+ next + "\n\n"
+				+ footnote
 				+ "-- \nAutomatic message from XCIS (" + server + ")\n";
 			try
 			{
 				email.sendEmail(r.email, subject, body);
-				log(con, rule.ruleID, deviceID, deviceName, r, subject, value, "SENT", null);
+				log(con, rule.ruleID, deviceID, deviceName, r, subject, logged, "SENT", null);
 				sent++;
 			}
 			catch (Exception e)
 			{
 				System.out.println("Notifications: email to " + r.email + " failed: " + e);
-				log(con, rule.ruleID, deviceID, deviceName, r, subject, value, "FAILED", e.toString());
+				log(con, rule.ruleID, deviceID, deviceName, r, subject, logged, "FAILED", e.toString());
 			}
 		}
 		if (recipients.isEmpty())
