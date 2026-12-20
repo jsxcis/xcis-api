@@ -15,16 +15,9 @@ CLASSPATH := $(CLASSPATH):$(LIB)/mysql-connector-java-8.0.11.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/bcprov-jdk18on-1.78.1.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/jakarta.mail-api-2.1.3.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/angus-mail-2.0.3.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/msal4j-1.17.2.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/accessors-smart-2.5.0.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/angus-activation-2.0.2.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/asm-9.3.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/content-type-2.2.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/gson-2.10.1.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/jakarta.activation-api-2.1.3.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/json-smart-2.5.0.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/nimbus-jose-jwt-9.37.3.jar
-CLASSPATH := $(CLASSPATH):$(LIB)/oauth2-oidc-sdk-11.9.1.jar
 CLASSPATH := $(CLASSPATH):$(LIB)/slf4j-api-2.0.9.jar
 
 # ---- Pi 5 hardware info library (provides Pi5HardwareServlet at /xcispi5hwrest) ----

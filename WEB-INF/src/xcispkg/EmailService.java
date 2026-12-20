@@ -37,9 +37,6 @@ public class EmailService {
     props.put("mail.smtp.auth", "true");
     props.put("mail.smtp.starttls.enable", "true");
 
-    // IMPORTANT: Do NOT force XOAUTH2
-    // props.put("mail.smtp.auth.mechanisms", "XOAUTH2");  // REMOVE THIS
-
     System.out.println("SMTP properties set: " + props);
 
     Session session = Session.getInstance(props);
@@ -154,89 +151,4 @@ public class EmailService {
     }
 
 
-/*
-    NOT WORKING - USE PASSWORD-BASED SMTP AUTH INSTEAD, TOKEN worked
-    public void sendPasswordResetEmail(String toEmail, String resetLink) {
-        System.out.println("Preparing to send password reset email to: " + toEmail);
-        System.out.println("SMTP Host: " + host);
-        System.out.println("SMTP Port: " + port);
-        System.out.println("SMTP Username: " + username);
-        System.out.println("MAIL_FROM: " + fromAddress);
-        System.out.println("Reset Link: " + resetLink);
-
-        String accessToken;
-        try {
-            OAuthTokenProvider tokenProvider = new OAuthTokenProvider();
-            accessToken = tokenProvider.getAccessToken();
-            System.out.println("Access token obtained successfully for: " + toEmail);
-            System.out.println("======= ACCESS TOKEN=======");
-            System.out.println(accessToken);
-            System.out.println("====================================");
-        } catch (Exception e) {
-            System.err.println("Failed to obtain access token for: " + toEmail);
-            e.printStackTrace();
-            throw new RuntimeException("Failed to obtain access token", e);
-        }
-
-        Properties props = new Properties();
-        props.put("mail.smtp.host", host);
-        props.put("mail.smtp.port", port);
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.auth.mechanisms", "XOAUTH2");
-        System.out.println("SMTP properties set: " + props);
-
-        Session session = Session.getInstance(props);
-        System.out.println("Email session created successfully for: " + toEmail);
-        
-
-        MimeMessage message = new MimeMessage(session);
-        System.out.println("Email message object created successfully for: " + toEmail);
-
-        try{
-        message.setFrom(new InternetAddress(fromAddress));
-        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toEmail));
-        message.setSubject("Reset your password");
-        message.setText(
-            "We received a request to reset your password.\n\n" +
-            "Click the link below to choose a new password. This link expires in 15 minutes:\n\n" +
-            resetLink + "\n\n" +
-            "If you didn't request this, you can safely ignore this email.");
-        message.writeTo(System.out);
-        }
-        catch (MessagingException e) {
-            System.err.println("Failed to create email message for: " + toEmail);
-            System.out.println("Failed to create email message for: " + toEmail);
-            e.printStackTrace();
-            throw new RuntimeException("Failed to create email message", e);
-        }
-        catch (IOException e) {
-            System.err.println("Failed to write email message to output for: " + toEmail);
-            System.out.println("Failed to write email message to output for: " + toEmail);
-            e.printStackTrace();
-            throw new RuntimeException("Failed to write email message to output", e);
-        }
-        
-        System.out.println("Email message created successfully for: " + toEmail);
-
-        try (Transport transport = session.getTransport("smtp")) {
-            transport.connect(host, username, accessToken);
-            transport.sendMessage(message, message.getAllRecipients());
-            System.out.println("Password reset email sent successfully to: " + toEmail);
-        }
-        catch (MessagingException e) {
-            System.err.println("Failed to send password reset email to: " + toEmail);
-            System.out.println("Failed to send password reset email to: " + toEmail);
-            e.printStackTrace();
-            throw new RuntimeException("Failed to send password reset email", e);
-        }
-        catch (Exception e) {
-            System.err.println("Unexpected error occurred while sending password reset email to: " + toEmail);
-            System.out.println("Unexpected error occurred while sending password reset email to: " + toEmail);
-            e.printStackTrace();
-            throw new RuntimeException("Unexpected error occurred while sending password reset email", e);
-        }
-
-    }
-    */
 }
