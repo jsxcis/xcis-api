@@ -1,5 +1,5 @@
--- XCIS notifications: rules that email users when a device reading crosses a threshold.
--- Run once against XCIS_CENTRAL:
+-- XCIS notifications: rules that email or text users when a device reading crosses a threshold.
+-- Run against XCIS_CENTRAL (safe to run again; it adds only what's missing):
 --   mysql -u xcisdb -p XCIS_CENTRAL < /opt/tomcat/webapps/xcis-api/WEB-INF/sql/notifications.sql
 --
 -- Tables use latin1 to match `user` and `device`, which the foreign key and joins need.
@@ -11,7 +11,8 @@
 --   rearmMargin          after an email, the reading must recover past threshold +/- this before it can
 --                        email again (stops repeat emails while a level hovers around the threshold)
 --   repeatHours          0 = email once per breach; N = remind every N hours while still breached
---   allUsers / userID    allUsers = 1 emails every user with an email address; otherwise only userID
+--   allUsers / userID    allUsers = 1 notifies every user; otherwise only userID
+--   sendEmail / sendSms  how to notify: email, SMS or both (SMS only reaches users who have opted in)
 CREATE TABLE IF NOT EXISTS notification_rule (
   ruleID       INT           NOT NULL AUTO_INCREMENT,
   ruleName     VARCHAR(64)   NOT NULL,
@@ -24,6 +25,8 @@ CREATE TABLE IF NOT EXISTS notification_rule (
   repeatHours  INT           NOT NULL DEFAULT 0,
   allUsers     TINYINT(1)    NOT NULL DEFAULT 0,
   userID       VARCHAR(20)   NULL,
+  sendEmail    TINYINT(1)    NOT NULL DEFAULT 1,
+  sendSms      TINYINT(1)    NOT NULL DEFAULT 0,
   enabled      TINYINT(1)    NOT NULL DEFAULT 1,
   createdBy    VARCHAR(20)   NULL,
   createdAt    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -53,14 +56,17 @@ CREATE TABLE IF NOT EXISTS notification_state (
     REFERENCES notification_rule (ruleID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
--- Every email sent (or that failed), for the notification history screen and troubleshooting.
+-- Every email and text sent (or that failed or was skipped), for the history screen and troubleshooting.
+--   channel  EMAIL (email + subject) or SMS (mobile + the text, in subject)
 CREATE TABLE IF NOT EXISTS notification_log (
   logID       BIGINT        NOT NULL AUTO_INCREMENT,
   ruleID      INT           NULL,
   deviceID    VARCHAR(20)   NULL,
   deviceName  VARCHAR(20)   NULL,
   userID      VARCHAR(20)   NULL,
+  channel     VARCHAR(5)    NOT NULL DEFAULT 'EMAIL',
   email       VARCHAR(320)  NULL,
+  mobile      VARCHAR(20)   NULL,
   subject     VARCHAR(200)  NULL,
   value       DECIMAL(10,2) NULL,
   status      VARCHAR(10)   NOT NULL,
@@ -69,6 +75,28 @@ CREATE TABLE IF NOT EXISTS notification_log (
   PRIMARY KEY (logID),
   KEY idx_notification_log_sent (sentAt),
   KEY idx_notification_log_user (userID),
+  KEY idx_notification_log_sms (userID, channel, sentAt),
   CONSTRAINT fk_notification_log_rule FOREIGN KEY (ruleID)
     REFERENCES notification_rule (ruleID) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+-- Each user's own notification choices. smsOptIn = 1 means the user turned on texts themselves
+-- (the app lets only the user change it); smsOptInAt records when, as the record of consent.
+CREATE TABLE IF NOT EXISTS notification_user (
+  userID      VARCHAR(20)   NOT NULL,
+  smsOptIn    TINYINT(1)    NOT NULL DEFAULT 0,
+  smsOptInAt  DATETIME      NULL,
+  updatedAt   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (userID),
+  CONSTRAINT fk_notification_user_user FOREIGN KEY (userID)
+    REFERENCES `user` (userID) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+-- Upgrades tables made before SMS was added (does nothing when the columns are already there).
+ALTER TABLE notification_rule
+  ADD COLUMN IF NOT EXISTS sendEmail TINYINT(1) NOT NULL DEFAULT 1 AFTER userID,
+  ADD COLUMN IF NOT EXISTS sendSms   TINYINT(1) NOT NULL DEFAULT 0 AFTER sendEmail;
+ALTER TABLE notification_log
+  ADD COLUMN IF NOT EXISTS channel VARCHAR(5)  NOT NULL DEFAULT 'EMAIL' AFTER userID,
+  ADD COLUMN IF NOT EXISTS mobile  VARCHAR(20) NULL AFTER email,
+  ADD INDEX IF NOT EXISTS idx_notification_log_sms (userID, channel, sentAt);

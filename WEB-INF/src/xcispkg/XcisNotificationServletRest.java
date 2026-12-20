@@ -14,19 +14,23 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * /xcisnotificationrest - manage email notifications. POST (or GET) a JSON body with "req":
+ * /xcisnotificationrest - manage email and SMS notifications. POST (or GET) a JSON body with "req":
  *
  *   {"req":"metrics"}                   readings that can be watched, e.g. Tank level 0-100%
  *   {"req":"list"}                      rules (admins: all; others: their own + all-users rules)
  *   {"req":"get", "ruleID":3}
  *   {"req":"save", "ruleName":"Pool low", "deviceType":"Tank", "deviceID":"4", "metric":"level",
  *    "operator":"BELOW", "threshold":20, "rearmMargin":2, "repeatHours":0,
- *    "allUsers":false, "userID":"pete", "enabled":true}
+ *    "allUsers":false, "userID":"pete", "sendEmail":true, "sendSms":false, "enabled":true}
  *                                       creates a rule; include "ruleID" to update one.
  *                                       deviceID omitted/"" = every Tank. allUsers needs admin.
  *   {"req":"delete", "ruleID":3}
- *   {"req":"log", "limit":100}          emails sent (admins: all; others: their own)
+ *   {"req":"log", "limit":100}          emails and texts sent (admins: all; others: their own)
  *   {"req":"test"}                      emails the logged-in user a test message
+ *   {"req":"testSms"}                   texts the logged-in user a test message
+ *   {"req":"smsSettings"}               the logged-in user's mobile, SMS opt-in and today's texts
+ *   {"req":"saveSmsSettings", "smsOptIn":true}
+ *                                       turns texts on or off for the logged-in user only
  *   {"req":"check"}                     admin: check readings now instead of waiting
  *
  * Login works like the other endpoints: AuthFilter checks the session (cookie or Bearer token).
@@ -114,6 +118,15 @@ public class XcisNotificationServletRest extends HttpServlet
 					break;
 				case "test":
 					result.put("sentTo", NotificationService.sendTestEmail(user));
+					break;
+				case "testSms":
+					result.put("sentTo", NotificationService.sendTestSms(user));
+					break;
+				case "smsSettings":
+					result.put("sms", NotificationService.smsSettings(user));
+					break;
+				case "saveSmsSettings":
+					result.put("sms", NotificationService.saveSmsSettings(user, in));
 					break;
 				case "check":
 					if (!admin) throw new NotificationService.RequestException(403, "Admin role required");
