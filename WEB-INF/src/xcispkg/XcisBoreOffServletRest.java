@@ -32,6 +32,7 @@ public class XcisBoreOffServletRest extends HttpServlet
 	try
 	{
 		BoreSwitch bore = new BoreSwitch();
+		bore.setLocalPort(request.getLocalPort());
 		//System.out.println("Switching Off");
 		bore.boreSwitchOff(deviceID,deviceComm);
 		bore.close();

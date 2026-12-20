@@ -30,6 +30,25 @@ public class BoreSwitch
 				e.printStackTrace();
 		}
 	}
+	/** Tomcat's own port, from the request; 8080 if not known. */
+	private int localPort = 8080;
+
+	/** Set from the servlet's request.getLocalPort(), so the mesh call goes back to this Tomcat. */
+	public void setLocalPort(int port)
+	{
+		if (port > 0) localPort = port;
+	}
+
+	/**
+	 * Mesh bores are switched by this gateway's own xcismeshcontroller.cgi, so call this Pi
+	 * directly rather than the deviceIP stored in the database (which goes stale if the
+	 * Pi's address changes). WiFi bores still use their own deviceIP.
+	 */
+	private String gatewayHost()
+	{
+		return "127.0.0.1:" + localPort;
+	}
+
 	public BoreSwitch()
 	{
 		try
@@ -130,8 +149,7 @@ public class BoreSwitch
         {
                 try
                 {
-                        URL url = new URL("http://" + getDeviceIP(deviceID) + "/xcis-api/cgi-bin/xcismeshcontroller.cgi?turnOn," + deviceID);
-			//http://10.141.109.36/xcis-api/cgi-bin/xcismeshcontroller.cgi?turnOn,B6
+                        URL url = new URL("http://" + gatewayHost() + "/xcis-api/cgi-bin/xcismeshcontroller.cgi?turnOn," + deviceID);
                         System.out.println(url);
                         URLConnection connection = url.openConnection();
                         connection.setDoOutput(true);
@@ -244,7 +262,7 @@ public class BoreSwitch
         {
                 try
                 {
-			URL url = new URL("http://" + getDeviceIP(deviceID) + "/xcis-api/cgi-bin/xcismeshcontroller.cgi?turnOff," + deviceID);
+			URL url = new URL("http://" + gatewayHost() + "/xcis-api/cgi-bin/xcismeshcontroller.cgi?turnOff," + deviceID);
                         System.out.println(url);
                         URLConnection connection = url.openConnection();
                         connection.setDoOutput(true);
