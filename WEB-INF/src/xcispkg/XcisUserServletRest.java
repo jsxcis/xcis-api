@@ -27,7 +27,8 @@ public class XcisUserServletRest extends HttpServlet
         String req = obj.getString("req");
         String state = obj.getString("state");
         String selection = obj.getString("selection");
-        String userIDtoDelete = obj.getString("userIDtoDelete");
+        // Only a delete uses it; other requests may leave it out.
+        String userIDtoDelete = obj.optString("userIDtoDelete", "");
         System.out.println("Got here");
         System.out.println(req);
         System.out.println(state);

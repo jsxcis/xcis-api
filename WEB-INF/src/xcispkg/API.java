@@ -2119,16 +2119,28 @@ public class API
                         stmt.close();
                         return true;
                 }
+                catch(SQLIntegrityConstraintViolationException dup)
+                {
+                        // Tell the app, rather than answering with nothing.
+                        System.out.println("addUser: " + userID + " already exists");
+                        out.print(new JSONObject().put("error", new JSONObject().put("text",
+                                "A user with the ID " + userID + " already exists")).toString());
+                        return false;
+                }
                 catch(SQLException se)
                 {
                         //Handle errors for JDBC
                         se.printStackTrace();
+                        out.print(new JSONObject().put("error", new JSONObject().put("text",
+                                "The user could not be added")).toString());
                         return false;
                 }
                 catch(Exception e)
                 {
                         //Handle errors for Class.forName
                         e.printStackTrace();
+                        out.print(new JSONObject().put("error", new JSONObject().put("text",
+                                "The user could not be added")).toString());
                         return false;
                 }
         }
