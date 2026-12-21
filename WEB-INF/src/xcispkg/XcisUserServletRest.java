@@ -48,7 +48,8 @@ public class XcisUserServletRest extends HttpServlet
             String userEmail = obj.getString("email");
             String userPassword = obj.getString("password");
             String userRole = obj.getString("role");
-            String mobile = obj.getString("mobile");
+            // Optional: the app's Add User page didn't send a mobile, and every add failed with a 500.
+            String mobile = obj.optString("mobile", "").trim();
             api.addUser(out,state,userID,userName,userEmail,userPassword,userRole,mobile);
         }
         if (req.equals("update"))
