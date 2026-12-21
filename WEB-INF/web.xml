@@ -25,6 +25,12 @@
       <listener-class>xcispkg.NotificationScheduler</listener-class>
    </listener>
 
+   <!-- Checks in with xcis.com.au every few minutes once this gateway is linked for off-farm
+        access (see xcispkg.CloudLink). XCIS_CONFIG.txt: CLOUD_URL, CLOUD_CHECKIN_SECONDS. -->
+   <listener>
+      <listener-class>xcispkg.CloudScheduler</listener-class>
+   </listener>
+
    <filter>
       <filter-name>AuthFilter</filter-name>
       <filter-class>xcispkg.AuthFilter</filter-class>
@@ -99,6 +105,16 @@
    <servlet-mapping>
       <servlet-name>XcisGatewayServletRest</servlet-name>
       <url-pattern>/xcisgatewayrest</url-pattern>
+   </servlet-mapping>
+
+   <!-- Off-farm access: link this gateway to xcis.com.au accounts (admin only). -->
+   <servlet>
+      <servlet-name>XcisCloudServletRest</servlet-name>
+      <servlet-class>xcispkg.XcisCloudServletRest</servlet-class>
+   </servlet>
+   <servlet-mapping>
+      <servlet-name>XcisCloudServletRest</servlet-name>
+      <url-pattern>/xciscloudrest</url-pattern>
    </servlet-mapping>
 
    <servlet-mapping>
