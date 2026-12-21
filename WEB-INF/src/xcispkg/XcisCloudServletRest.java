@@ -21,6 +21,7 @@ import org.json.JSONObject;
  * See CloudLink.
  *
  * POST /xciscloudrest with {"req": ...}:
+ *   whoami                          any logged-in user: userID, role, and whether the request came off-farm
  *   status                          any logged-in user: linked or not, last check-in (admins also get who has access)
  *   link     {code, gatewayUserID?, name?}   admin: link an xcis.com.au account; it acts as gatewayUserID
  *                                    (default: the admin doing it) when it reaches this gateway from off the farm
@@ -42,7 +43,10 @@ public class XcisCloudServletRest extends HttpServlet
 		String user = (String) request.getAttribute("xcis.user");
 		String role = (String) request.getAttribute("xcis.role");
 		String header = request.getHeader("Authorization");
-		boolean hasToken = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7);
+		// A Bearer token, or the cloud's signed note (off-farm, checked by AuthFilter): either way the
+		// login came in a header, which another web site can't make a browser send.
+		boolean hasToken = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)
+			|| Boolean.TRUE.equals(request.getAttribute("xcis.cloud"));
 		if (user == null || user.trim().isEmpty() || !hasToken)
 		{
 			error(response, 401, "Not logged in");
@@ -67,6 +71,17 @@ public class XcisCloudServletRest extends HttpServlet
 		String req = in.optString("req");
 		try
 		{
+			if ("whoami".equals(req))
+			{
+				boolean viaCloud = Boolean.TRUE.equals(request.getAttribute("xcis.cloud"));
+				ok(response, new JSONObject()
+					.put("userID", user)
+					.put("role", role == null ? "" : role)
+					.put("viaCloud", viaCloud)
+					.put("email", viaCloud ? String.valueOf(request.getAttribute("xcis.cloudEmail")) : "")
+					.put("gatewayID", CloudLink.gatewayID() == null ? "" : CloudLink.gatewayID()));
+				return;
+			}
 			if ("status".equals(req))
 			{
 				ok(response, new JSONObject().put("cloud", CloudLink.status(admin)));

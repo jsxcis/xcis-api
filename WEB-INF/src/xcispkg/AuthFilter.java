@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.Arrays;
@@ -24,7 +25,9 @@ import java.util.Set;
  *
  * A client is logged in if it sends either
  *   - the JSESSIONID cookie set at login, or
- *   - "Authorization: Bearer <token>" with the token returned by /xcisloginrest.
+ *   - "Authorization: Bearer <token>" with the token returned by /xcisloginrest, or
+ *   - (off the farm, through gauge.xcis.com.au) the cloud's signed note in X-Xcis-Cloud-Assertion,
+ *     naming the user on this gateway; see CloudAssertion. A bad note is always refused, even in log mode.
  *
  * web.xml init-params:
  *   mode            "enforce" (reject) or "log" (allow but log what would be rejected)
@@ -88,6 +91,32 @@ public class AuthFilter implements Filter
 		}
 
 		String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
+
+		String note = request.getHeader(CloudAssertion.HEADER);
+		if (note != null)
+		{
+			CloudAssertion.Claims c = CloudAssertion.verify(note);
+			String cloudRole = c == null ? null : userRole(c.user());
+			if (cloudRole == null)
+			{
+				if (c != null) System.out.println("AuthFilter: off-farm request for unknown user " + c.user() + " refused");
+				response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+				response.setContentType("application/json");
+				response.getWriter().print("{\"error\":{\"text\":\"Off-farm login not accepted by the gateway\"}}");
+				return;
+			}
+			if (ADMIN_PATHS.contains(path) && !"admin".equalsIgnoreCase(cloudRole))
+			{
+				reject(request, response, HttpServletResponse.SC_FORBIDDEN, "Admin role required", path, c.user());
+				if (enforce) return;
+			}
+			request.setAttribute("xcis.user", c.user());
+			request.setAttribute("xcis.role", cloudRole);
+			request.setAttribute("xcis.cloud", Boolean.TRUE);
+			request.setAttribute("xcis.cloudEmail", c.email());
+			chain.doFilter(request, response);
+			return;
+		}
 
 		if (!isProtected(path))
 		{
@@ -176,6 +205,25 @@ public class AuthFilter implements Filter
 		response.setStatus(status);
 		response.setContentType("application/json");
 		response.getWriter().print("{\"error\":{\"text\":\"" + message + "\"}}");
+	}
+
+	/** The user's role on this gateway, or null if there's no such user. */
+	private static String userRole(String userID)
+	{
+		try (Connection con = Db.connect();
+			 PreparedStatement ps = con.prepareStatement("SELECT role FROM user WHERE userID = ?"))
+		{
+			ps.setString(1, userID);
+			try (ResultSet rs = ps.executeQuery())
+			{
+				return rs.next() ? (rs.getString(1) == null ? "" : rs.getString(1)) : null;
+			}
+		}
+		catch (Exception e)
+		{
+			System.out.println("AuthFilter: could not look up user " + userID + ": " + e.getMessage());
+			return null;
+		}
 	}
 
 	private static boolean noUsersExist()

@@ -38,7 +38,10 @@ public class XcisGatewayServletRest extends HttpServlet
 		String user = (String) request.getAttribute("xcis.user");
 		String role = (String) request.getAttribute("xcis.role");
 		String header = request.getHeader("Authorization");
-		boolean hasToken = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7);
+		// A Bearer token, or the cloud's signed note (off-farm, checked by AuthFilter): either way the
+		// login came in a header, which another web site can't make a browser send.
+		boolean hasToken = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)
+			|| Boolean.TRUE.equals(request.getAttribute("xcis.cloud"));
 
 		if (user == null || user.trim().isEmpty() || !hasToken)
 		{

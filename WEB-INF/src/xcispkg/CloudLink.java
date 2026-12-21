@@ -14,9 +14,14 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.Properties;
 
 import org.json.JSONArray;
@@ -50,6 +55,8 @@ public final class CloudLink
 	private static volatile String lastError;
 	private static volatile String gatewayName;
 	private static volatile JSONArray access;
+	private static String signingKeyText;
+	private static PublicKey signingKeyParsed;
 
 	/** An error to show in the app, with the HTTP status to answer with. */
 	static final class CloudException extends Exception
@@ -103,7 +110,11 @@ public final class CloudLink
 		String secret = res.optString("secret", "");
 		if (!secret.isEmpty())
 		{
-			save(res.getString("gatewayID"), secret);
+			Properties p = new Properties();
+			p.setProperty("gatewayID", res.getString("gatewayID"));
+			p.setProperty("secret", secret);
+			p.setProperty("linkedAt", LocalDateTime.now().format(TIME));
+			save(p);
 			System.out.println("CloudLink: this gateway is now " + res.getString("gatewayID") + " on xcis.com.au");
 		}
 		res.remove("secret");
@@ -150,8 +161,53 @@ public final class CloudLink
 
 	// ---------------------------------------------------------------- helpers
 
-	private static void remember(JSONObject res)
+	/** This gateway's ID on xcis.com.au, or null if not linked. */
+	public static String gatewayID()
 	{
+		Properties id = identity();
+		return id == null ? null : id.getProperty("gatewayID");
+	}
+
+	/** The cloud's public key for off-farm requests (see CloudAssertion), or null if not known yet. */
+	public static synchronized PublicKey signingKey()
+	{
+		Properties id = identity();
+		String b64 = id == null ? "" : id.getProperty("signingKey", "");
+		if (b64.isEmpty()) return null;
+		if (!b64.equals(signingKeyText))
+		{
+			try
+			{
+				signingKeyParsed = KeyFactory.getInstance("Ed25519")
+					.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(b64)));
+				signingKeyText = b64;
+			}
+			catch (GeneralSecurityException | IllegalArgumentException e)
+			{
+				System.out.println("CloudLink: the stored cloud signing key is not valid: " + e.getMessage());
+				return null;
+			}
+		}
+		return signingKeyParsed;
+	}
+
+	private static void remember(JSONObject res) throws CloudException
+	{
+		String key = res.optString("signingKey", "");
+		if (!key.isEmpty())
+		{
+			synchronized (CloudLink.class)
+			{
+				Properties id = identity();
+				if (id != null && !key.equals(id.getProperty("signingKey")))
+				{
+					id.setProperty("signingKey", key);
+					save(id);
+					System.out.println("CloudLink: stored the cloud's signing key for off-farm access");
+				}
+			}
+		}
+		res.remove("signingKey");
 		lastCheckinAt = LocalDateTime.now().format(TIME);
 		lastError = null;
 		if (res.has("name")) gatewayName = res.optString("name", null);
@@ -269,12 +325,8 @@ public final class CloudLink
 	}
 
 	/** Writes the identity file readable by tomcat only, replacing it in one step. */
-	private static synchronized void save(String gatewayID, String secret) throws CloudException
+	private static synchronized void save(Properties p) throws CloudException
 	{
-		Properties p = new Properties();
-		p.setProperty("gatewayID", gatewayID);
-		p.setProperty("secret", secret);
-		p.setProperty("linkedAt", LocalDateTime.now().format(TIME));
 		Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
 		try
 		{
