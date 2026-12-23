@@ -385,6 +385,17 @@
       <servlet-class>xcispkg.XcisWindSensorDailyHistoryServletRest</servlet-class>
    </servlet>
 
+  <!-- AdoptDevice: give a node found by the scan its loraID -->
+
+   <servlet-mapping>
+      <servlet-name>XcisAdoptDeviceRest</servlet-name>
+      <url-pattern>/xcisadoptdevicerest</url-pattern>
+   </servlet-mapping>
+   <servlet>
+      <servlet-name>XcisAdoptDeviceRest</servlet-name>
+      <servlet-class>xcispkg.XcisAdoptDeviceRest</servlet-class>
+   </servlet>
+
   <!-- WriteDevice -->
 
    <servlet-mapping>

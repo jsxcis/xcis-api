@@ -1760,6 +1760,20 @@ public class API
                 }
 
         }
+        /** True if the device has been adopted, so has a loraID the gateway can poll it on. */
+        private boolean hasLoraID(String deviceID) throws SQLException
+        {
+                try (PreparedStatement ps = dbcon.prepareStatement("select loraID from device where deviceID=?"))
+                {
+                        ps.setString(1, deviceID);
+                        try (ResultSet rs = ps.executeQuery())
+                        {
+                                if (!rs.next()) return false;
+                                String loraID = rs.getString("loraID");
+                                return loraID != null && !loraID.trim().isEmpty();
+                        }
+                }
+        }
         public Boolean saveRainGaugeSettings(PrintWriter out,JSONObject obj)
         {
                 try
@@ -1772,8 +1786,9 @@ public class API
                        // System.out.println(req);
                         String deviceName = obj.getString("deviceName");
                         String deviceStatus = obj.getString("deviceStatus");
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
                         String deviceIP = obj.getString("deviceIP");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
 			/*
                         String loraID = "";
                         if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
@@ -1791,8 +1806,8 @@ public class API
                         String rainMMPerPulse = String.valueOf(obj.getFloat("rainMMPerPulse"));   
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?,rainAccumFreq=?,rainMMPerPulse=?  where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?,rainAccumFreq=?,rainMMPerPulse=?  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps36 = dbcon.prepareStatement(sql);
@@ -1847,12 +1862,13 @@ public class API
                        // System.out.println("saveFlowMeterSettings");
                         String deviceID = obj.getString("deviceID");
                         String deviceStatus = obj.getString("deviceStatus");
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
                         String req = obj.getString("req");
                        // System.out.println(deviceID);
                       //  System.out.println(req);
                         String deviceName = obj.getString("deviceName");
                         String deviceIP = obj.getString("deviceIP");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
 			/*
                         String loraID = "";
                         if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
@@ -1870,8 +1886,8 @@ public class API
                         String flowLPerPulse = String.valueOf(obj.getFloat("flowLPerPulse"));   
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?,flowAccumFreq=?,flowLPerPulse=?  where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?,flowAccumFreq=?,flowLPerPulse=?  where deviceID=?";
                       //  System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps37 = dbcon.prepareStatement(sql);
@@ -1931,7 +1947,8 @@ public class API
                         String deviceName = obj.getString("deviceName");
                         String deviceIP = obj.getString("deviceIP");
                         String deviceStatus = obj.getString("deviceStatus");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
 			/*
                         String loraID = "";
                         if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
@@ -1953,10 +1970,10 @@ public class API
                         
                         
                         PreparedStatement psBore = dbcon.prepareStatement(
-                                "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID=?, deviceLAT=?,deviceLONG=?,flowAccumFreq=?,flowLPerPulse=?"
+                                "update device set deviceName=?,deviceStatus=?,deviceIP=?, deviceLAT=?,deviceLONG=?,flowAccumFreq=?,flowLPerPulse=?"
                                 + ",deviceVersion=?,boreOnPulseDuration=?,deviceComm=?  where deviceID=?");
                         stmt = psBore;
-                        String[] boreValues = { deviceName, deviceStatus, deviceIP, loraID, deviceLAT, deviceLONG, flowAccumFreq, flowLPerPulse,
+                        String[] boreValues = { deviceName, deviceStatus, deviceIP, deviceLAT, deviceLONG, flowAccumFreq, flowLPerPulse,
                                 deviceVersion, boreOnPulseDuration, deviceComm, deviceID };
                         for (int i = 0; i < boreValues.length; i++)
                         {
@@ -3004,8 +3021,9 @@ public class API
                        // System.out.println(req);
                         String deviceName = obj.getString("deviceName");
                         String deviceStatus = obj.getString("deviceStatus");
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
                         String deviceIP = obj.getString("deviceIP");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
 			/*
                         String loraID = "";
                         if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
@@ -3022,8 +3040,8 @@ public class API
                       
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?  where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps51 = dbcon.prepareStatement(sql);
@@ -3846,15 +3864,16 @@ public class API
                        // System.out.println(req);
                         String deviceName = obj.getString("deviceName");
                         String deviceStatus = obj.getString("deviceStatus");
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
                         String deviceIP = obj.getString("deviceIP");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
                         String deviceLAT = obj.getString("deviceLAT");
                         String deviceLONG = obj.getString("deviceLONG");
                       
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?  where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps57 = dbcon.prepareStatement(sql);
@@ -4436,7 +4455,8 @@ public class API
                         String deviceName = obj.getString("deviceName");
                         String deviceIP = obj.getString("deviceIP");
                         String deviceStatus = obj.getString("deviceStatus");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
 			/*
                         String loraID = "";
                         if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
@@ -4458,8 +4478,8 @@ public class API
 
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?,fenceMultiplier=?,fenceOnValue=?,fenceLowValue=?,fenceOffValue=?  where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?,fenceMultiplier=?,fenceOnValue=?,fenceLowValue=?,fenceOffValue=?  where deviceID=?";
                        // System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps62 = dbcon.prepareStatement(sql);
@@ -4777,8 +4797,9 @@ public class API
                        // System.out.println(req);
                         String deviceName = obj.getString("deviceName");
                         String deviceStatus = obj.getString("deviceStatus");
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
                         String deviceIP = obj.getString("deviceIP");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
                         //String loraID = "";
                         //if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
                         //{
@@ -4795,8 +4816,8 @@ public class API
                         String troughEmptyHeight = String.valueOf(obj.getInt("troughEmptyHeight"));       
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?,troughOverFlowHeight=?,troughFullHeight=?,troughEmptyHeight=?  where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?,troughOverFlowHeight=?,troughFullHeight=?,troughEmptyHeight=?  where deviceID=?";
                        	System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps65 = dbcon.prepareStatement(sql);
@@ -5501,7 +5522,7 @@ public class API
                      //   System.out.println(req);
                         String deviceName = obj.getString("deviceName");
                         String deviceIP = obj.getString("deviceIP");
-                        String loraID = String.valueOf(obj.getInt("loraID"));
+                        String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
                         //String loraID = "";
                         //if (loraID_orig.length()  < 2) // Add a 0 in front if less than 10
                         //{
@@ -5514,14 +5535,15 @@ public class API
                         String deviceLAT = obj.getString("deviceLAT");
                         String deviceLONG = obj.getString("deviceLONG");
                         String deviceStatus = obj.getString("deviceStatus");
+                        if ("Active".equals(deviceStatus) && !hasLoraID(deviceID)) deviceStatus = "Inactive"; // not adopted yet
                         String totalVolume = String.valueOf(obj.getInt("totalVolume"));
                         String totalDepth = String.valueOf(obj.getFloat("totalDepth"));
                         String reserveDepth = String.valueOf(obj.getFloat("reserveDepth"));       
 			String deviceSensorGap = String.valueOf(obj.getFloat("deviceSensorGap"));
                         stmt = dbcon.createStatement(); 
                         String sql;
-                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,loraID='";
-                        sql += loraID + "', deviceLAT=?,deviceLONG=?,totalVolume=?,totalDepth=?,reserveDepth=?,deviceSensorGap=?   where deviceID=?";
+                        sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
+                        sql += " deviceLAT=?,deviceLONG=?,totalVolume=?,totalDepth=?,reserveDepth=?,deviceSensorGap=?   where deviceID=?";
                         System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps71 = dbcon.prepareStatement(sql);
