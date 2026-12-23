@@ -16,7 +16,8 @@ import org.json.*;
  * the same way bore controls are queued; xmesh then sends it. Adopting a device that already has a
  * loraID sends the same loraID again (for a message that was lost, or a node that was reset).
  *
- * Replies {"deviceID","loraID","responseStatus"}: "success" once the device has a loraID, else "failed".
+ * Replies {"deviceID","loraID","responseStatus"}: "success" once the device has a loraID, "noLoraIDs" when
+ * every node loraID (1-200, less the gateway's 148) is in use, else "failed".
  */
 public class XcisAdoptDeviceRest extends HttpServlet
 {
@@ -50,6 +51,10 @@ public class XcisAdoptDeviceRest extends HttpServlet
 			{
 				result.put("loraID", loraID);
 				result.put("responseStatus", "success");
+			}
+			else if (nodeLoraIDsLeft() == 0)
+			{
+				result.put("responseStatus", "noLoraIDs");
 			}
 		}
 		else
@@ -91,6 +96,24 @@ public class XcisAdoptDeviceRest extends HttpServlet
 		catch (IOException ioe)
 		{
 			System.err.println("XcisAdoptDeviceRest: " + ioe);
+		}
+	}
+
+	/** Node loraIDs (1-200, less the gateway's own 148) not yet given to a device; -1 if unknown. */
+	private int nodeLoraIDsLeft()
+	{
+		String sql = "select count(distinct CAST(loraID AS UNSIGNED)) from device"
+			+ " where CAST(loraID AS UNSIGNED) between 1 and 200 and CAST(loraID AS UNSIGNED) <> 148";
+		try (Connection dbcon = Db.connect();
+		     PreparedStatement ps = dbcon.prepareStatement(sql);
+		     ResultSet rs = ps.executeQuery())
+		{
+			return rs.next() ? 199 - rs.getInt(1) : -1;
+		}
+		catch (SQLException se)
+		{
+			se.printStackTrace();
+			return -1;
 		}
 	}
 
