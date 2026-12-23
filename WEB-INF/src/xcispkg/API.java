@@ -56,8 +56,17 @@ public class API
 		//System.out.println("Diaplay Details");	
 
 	}
+	/** Rain in inches as millimetres with two decimals, or "" when there is no reading yet
+	 *  (a new weather station has none, and Float.valueOf(null) would fail the whole request). */
+	private static String inchesToMM(String inches)
+	{
+		if (inches == null || inches.trim().isEmpty()) return "";
+		try { return new DecimalFormat("#.00").format(Float.parseFloat(inches.trim()) * 25.4f); }
+		catch (NumberFormatException e) { return ""; }
+	}
 	public String getCompassPoint(String direction)
         {
+                if (direction == null) return ""; // no reading yet
 
                 if (direction.equals("22.5"))
                 {
@@ -4084,15 +4093,13 @@ public class API
                         String deviceLONG = rs.getString("deviceLONG");
 
                         String rainInchesPerHour = rs.getString("rainInchesPerHour");
-                        float rainMMPerHour = Float.valueOf(rainInchesPerHour) * 25.4f;
                         DecimalFormat decimalFormat = new DecimalFormat("#.00");
                         //String rainMMPerHour_string = Float.toString(rainMMPerHour);
-                        String rainMMPerHour_string = decimalFormat.format(rainMMPerHour);
+                        String rainMMPerHour_string = inchesToMM(rainInchesPerHour);
 
                         String rainTotalInches = rs.getString("rainTotalInches");
-                        float rainTotalMM = Float.valueOf(rainTotalInches) * 25.4f;
                         //String rainTotalMM_string = Float.toString(rainTotalMM);
-                        String rainTotalMM_string = decimalFormat.format(rainTotalMM);
+                        String rainTotalMM_string = inchesToMM(rainTotalInches);
 
                         String pressure = rs.getString("pressure");
                         String deviceStatusDate = rs.getString("deviceStatusDate");
@@ -4172,15 +4179,13 @@ public class API
                         String deviceLONG = rs.getString("deviceLONG");
 
                         String rainInchesPerHour = rs.getString("rainInchesPerHour");
-                        float rainMMPerHour = Float.valueOf(rainInchesPerHour) * 25.4f;
                         DecimalFormat decimalFormat = new DecimalFormat("#.00");
                         //String rainMMPerHour_string = Float.toString(rainMMPerHour);
-                        String rainMMPerHour_string = decimalFormat.format(rainMMPerHour);
+                        String rainMMPerHour_string = inchesToMM(rainInchesPerHour);
 
                         String rainTotalInches = rs.getString("rainTotalInches");
-                        float rainTotalMM = Float.valueOf(rainTotalInches) * 25.4f;
                         //String rainTotalMM_string = Float.toString(rainTotalMM);
-                        String rainTotalMM_string = decimalFormat.format(rainTotalMM);
+                        String rainTotalMM_string = inchesToMM(rainTotalInches);
 
                         String pressure = rs.getString("pressure");
                         String deviceStatusDate = rs.getString("deviceStatusDate");
@@ -6095,15 +6100,13 @@ public class API
                                 String direction = rs.getString("direction");
 
                                 String rainInchesPerHour = rs.getString("rainInchesPerHour");
-				float rainMMPerHour = Float.valueOf(rainInchesPerHour) * 25.4f;
 				DecimalFormat decimalFormat = new DecimalFormat("#.00");
 				//String rainMMPerHour_string = Float.toString(rainMMPerHour);
-				String rainMMPerHour_string = decimalFormat.format(rainMMPerHour);
+				String rainMMPerHour_string = inchesToMM(rainInchesPerHour);
 
                                 String rainTotalInches = rs.getString("rainTotalInches");
-				float rainTotalMM = Float.valueOf(rainTotalInches) * 25.4f;
 				//String rainTotalMM_string = Float.toString(rainTotalMM);
-				String rainTotalMM_string = decimalFormat.format(rainTotalMM);
+				String rainTotalMM_string = inchesToMM(rainTotalInches);
 
                                 String pressure = rs.getString("pressure");
                                 String deviceStatusDate = rs.getString("deviceStatusDate");
