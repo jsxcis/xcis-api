@@ -33,6 +33,7 @@ public class XcisTankServletRest extends HttpServlet
         	PrintWriter out = response.getWriter();
 
 		API api = new API();
+		api.setLocalPort(request.getLocalPort()); // a save may call xcismeshcontroller.cgi (sensor interval)
 		if (req.equals("settings"))
 		{
 			api.getTankSettingsJSON(out,deviceID,req);

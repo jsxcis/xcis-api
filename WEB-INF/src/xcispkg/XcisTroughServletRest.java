@@ -32,6 +32,7 @@ public class XcisTroughServletRest extends HttpServlet
         
         PrintWriter out = response.getWriter();
 		API api = new API();
+		api.setLocalPort(request.getLocalPort()); // a save may call xcismeshcontroller.cgi (sensor interval)
 		if (req.equals("settings"))
 		{
 			api.getTroughSettingsJSON(out,deviceID,req);

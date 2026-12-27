@@ -24,6 +24,12 @@ public class API
         String loginParams;
 	Connection dbcon;
         Statement stmt = null;
+        // This Tomcat's port, for calls to xcismeshcontroller.cgi (set by the servlet from request.getLocalPort()).
+        private int localPort = 8080;
+        public void setLocalPort(int port)
+        {
+                if (port > 0) localPort = port;
+        }
         public void close()
         {
                 //System.out.println("API closing");
@@ -1773,6 +1779,34 @@ public class API
                                 return loraID != null && !loraID.trim().isEmpty();
                         }
                 }
+        }
+        /**
+         * Tank/trough distance sensor interval from the app: 0 = always on, 1-1440 = switch on every N minutes.
+         * Stores it and, if it changed and the sensor is adopted, has xcismeshcontroller send SET_SENSOR_INTERVAL
+         * to the node. Returns the interval now stored; a missing or bad value (an older app) changes nothing.
+         */
+        private int saveSensorInterval(String deviceID, JSONObject obj) throws SQLException
+        {
+                int stored = 0;
+                try (PreparedStatement ps = dbcon.prepareStatement("select sensorInterval from device where deviceID=?"))
+                {
+                        ps.setString(1, deviceID);
+                        try (ResultSet rs = ps.executeQuery())
+                        {
+                                if (rs.next()) stored = rs.getInt("sensorInterval");
+                        }
+                }
+                int wanted = obj.optInt("sensorInterval", -1);
+                if (wanted < 0 || wanted > 1440 || wanted == stored) return stored;
+                try (PreparedStatement ps = dbcon.prepareStatement("update device set sensorInterval=? where deviceID=?"))
+                {
+                        ps.setInt(1, wanted);
+                        ps.setString(2, deviceID);
+                        ps.executeUpdate();
+                }
+                System.out.println("Sensor interval for device " + deviceID + " changed from " + stored + " to " + wanted);
+                if (hasLoraID(deviceID)) MeshController.call(localPort, "setSensorInterval", deviceID);
+                return wanted;
         }
         public Boolean saveRainGaugeSettings(PrintWriter out,JSONObject obj)
         {
@@ -4832,8 +4866,10 @@ public class API
                         ps65.setString(8, String.valueOf((Object) troughEmptyHeight));
                         ps65.setString(9, String.valueOf((Object) deviceID));
                         result = ps65.executeUpdate();
+                        int sensorInterval = saveSensorInterval(deviceID, obj);
                         // Should read back the update to confirm success
                                 JSONObject troughdetails = new JSONObject();
+                                troughdetails.put("sensorInterval", sensorInterval);
                                 troughdetails.put("deviceID", deviceID);
                                 troughdetails.put("deviceStatus", deviceStatus);
                                 troughdetails.put("deviceName", deviceName);                  
@@ -4874,7 +4910,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName,deviceLevel,deviceMode, availDepth, totalDepth, troughStatus, troughValue, deviceStatusDate, deviceType, deviceIP,loraID,deviceLAT,deviceLONG,troughOverFlowHeight,troughFullHeight,troughEmptyHeight from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceName,deviceLevel,deviceMode, availDepth, totalDepth, troughStatus, troughValue, deviceStatusDate, deviceType, deviceIP,loraID,deviceLAT,deviceLONG,troughOverFlowHeight,troughFullHeight,troughEmptyHeight,sensorInterval from device where deviceID=?";
                // System.out.println(sql);
                 PreparedStatement ps66 = dbcon.prepareStatement(sql);
                 stmt = ps66;
@@ -4920,7 +4956,8 @@ public class API
                         troughdetails.put("loraID",loraID);
                         troughdetails.put("deviceLAT",deviceLAT);
                         troughdetails.put("deviceLONG",deviceLONG);
-                        
+                        troughdetails.put("sensorInterval",rs.getInt("sensorInterval"));
+
                         troughData.put(troughdetails);
                 }
                 JSONObject troughs = new JSONObject();
@@ -5559,8 +5596,10 @@ public class API
                         ps71.setString(9, String.valueOf((Object) deviceSensorGap));
                         ps71.setString(10, String.valueOf((Object) deviceID));
                         result = ps71.executeUpdate();
+                        int sensorInterval = saveSensorInterval(deviceID, obj);
                         // Should read back the update to confirm success
                                 JSONObject tankdetails = new JSONObject();
+                                tankdetails.put("sensorInterval", sensorInterval);
                                 tankdetails.put("deviceID", deviceID);
                                 tankdetails.put("deviceName", deviceName);                  
                                 tankdetails.put("deviceStatus", deviceStatus);                  
@@ -5737,7 +5776,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
         
-                sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume,deviceSensorGap, deviceStatusDate,deviceStatus from device where deviceID=?";
+                sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume,deviceSensorGap, deviceStatusDate,deviceStatus,sensorInterval from device where deviceID=?";
                // System.out.println(sql);
                 PreparedStatement ps72 = dbcon.prepareStatement(sql);
                 stmt = ps72;
@@ -5783,7 +5822,8 @@ public class API
                         tankdetails.put("deviceLAT",deviceLAT);
                         tankdetails.put("deviceLONG",deviceLONG);
                         tankdetails.put("deviceStatus",deviceStatus);
-                        
+                        tankdetails.put("sensorInterval",rs.getInt("sensorInterval"));
+
                         tankData.put(tankdetails);
                 }
                 JSONObject tanks = new JSONObject();
