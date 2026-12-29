@@ -1767,6 +1767,11 @@ public class API
 
         }
         /** True if the device has been adopted, so has a loraID the gateway can poll it on. */
+        /** Solar/USB voltage for the app: "" when the node has not sent one (NULL = no data, not 0 V). */
+        private static String solarText(String solarVoltage)
+        {
+                return solarVoltage == null ? "" : solarVoltage;
+        }
         private boolean hasLoraID(String deviceID) throws SQLException
         {
                 try (PreparedStatement ps = dbcon.prepareStatement("select loraID from device where deviceID=?"))
@@ -2801,7 +2806,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,deviceUID,deviceStatus deviceStatusDate from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,solarVoltage,deviceUID,deviceStatus deviceStatusDate from device where deviceID=?";
                 //System.out.println(sql);
                 PreparedStatement ps49 = dbcon.prepareStatement(sql);
                 stmt = ps49;
@@ -2846,6 +2851,7 @@ public class API
                         windSensordetails.put("windGust",windGust);
                         windSensordetails.put("windTimeStamp",windTimeStamp);
                         windSensordetails.put("deviceBattery",deviceBattery);
+                        windSensordetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         windSensordetails.put("deviceUID",deviceUID);
                         windSensordetails.put("deviceVersion",deviceVersion);
                         windSensordetails.put("deviceStatus",deviceStatus);
@@ -2881,7 +2887,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'WindSensor'";
+                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion from device where deviceType = 'WindSensor'";
                 //System.out.println(sql);
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
@@ -2929,6 +2935,7 @@ public class API
                       
 			windSensordetails.put("deviceComm",deviceComm);
                         windSensordetails.put("deviceBattery",deviceBattery);
+                        windSensordetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         windSensordetails.put("deviceUID",deviceUID);
                         windSensordetails.put("deviceVersion",deviceVersion);
                          
@@ -2964,7 +2971,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'WindSensor'";
+                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion from device where deviceType = 'WindSensor'";
 		sql+= " and deviceStatus = ?";
                 //System.out.println(sql);
                 PreparedStatement ps50 = dbcon.prepareStatement(sql);
@@ -3017,6 +3024,7 @@ public class API
                         
                         windSensordetails.put("deviceComm",deviceComm);
                         windSensordetails.put("deviceBattery",deviceBattery);
+                        windSensordetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         windSensordetails.put("deviceUID",deviceUID);
                         windSensordetails.put("deviceVersion",deviceVersion);
 
@@ -3126,7 +3134,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,deviceUID,deviceStatus deviceStatusDate from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,windSpeed,windDirection,windCompassDirection,windGust,windTimeStamp,deviceVersion,deviceBattery,solarVoltage,deviceUID,deviceStatus deviceStatusDate from device where deviceID=?";
                 System.out.println(sql);
                 PreparedStatement ps52 = dbcon.prepareStatement(sql);
                 stmt = ps52;
@@ -3172,6 +3180,7 @@ public class API
                         windSensordetails.put("windGust",windGust);
                         windSensordetails.put("windTimeStamp",windTimeStamp);
                         windSensordetails.put("deviceBattery",deviceBattery);
+                        windSensordetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         windSensordetails.put("deviceUID",deviceUID);
                         windSensordetails.put("deviceVersion",deviceVersion);
                         windSensordetails.put("deviceStatus",deviceStatus);
@@ -3546,7 +3555,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'FlowMeter'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion from device where deviceType = 'FlowMeter'";
 		sql+= " and deviceStatus = ?";
                // System.out.println(sql);
                 PreparedStatement ps55 = dbcon.prepareStatement(sql);
@@ -3600,6 +3609,7 @@ public class API
                         flowMeterdetails.put("flowRate",flowRate);
                         flowMeterdetails.put("deviceComm",deviceComm);
                         flowMeterdetails.put("deviceBattery",deviceBattery);
+                        flowMeterdetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         flowMeterdetails.put("deviceUID",deviceUID);
                         flowMeterdetails.put("deviceVersion",deviceVersion);
 
@@ -3635,7 +3645,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'FlowMeter'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,flowLPerPulse,flowLPerScan, flowPulsesPerScan, flowingFlag,flowTimeStamp,flowAccumFreq,flowDate,flowRate, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion from device where deviceType = 'FlowMeter'";
                // System.out.println(sql);
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
@@ -3685,6 +3695,7 @@ public class API
                         flowMeterdetails.put("flowRate",flowRate);
                         flowMeterdetails.put("deviceComm",deviceComm);
                         flowMeterdetails.put("deviceBattery",deviceBattery);
+                        flowMeterdetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         flowMeterdetails.put("deviceUID",deviceUID);
                         flowMeterdetails.put("deviceVersion",deviceVersion);
                         
@@ -3720,7 +3731,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion,rainDailyMM from device where deviceType = 'RainGauge'";
+                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion,rainDailyMM from device where deviceType = 'RainGauge'";
 		sql+= " and deviceStatus = ?";
                 //System.out.println(sql);
                 PreparedStatement ps56 = dbcon.prepareStatement(sql);
@@ -3774,6 +3785,7 @@ public class API
                         rainGaugedetails.put("rainDate",rainDate);
                         rainGaugedetails.put("deviceComm",deviceComm);
                         rainGaugedetails.put("deviceBattery",deviceBattery);
+                        rainGaugedetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         rainGaugedetails.put("deviceUID",deviceUID);
                         rainGaugedetails.put("deviceVersion",deviceVersion);
                         rainGaugedetails.put("rainDailyMM",rainDailyMM);
@@ -3810,7 +3822,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion,rainDailyMM from device where deviceType = 'RainGauge'";
+                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,rainMMPerPulse,rainMMPerScan, rainPulsesPerScan, rainingFlag,rainTimeStamp,rainAccumFreq,rainDate, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion,rainDailyMM from device where deviceType = 'RainGauge'";
                 //System.out.println(sql);
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
@@ -3859,6 +3871,7 @@ public class API
                         rainGaugedetails.put("rainDate",rainDate);
 			rainGaugedetails.put("deviceComm",deviceComm);
                         rainGaugedetails.put("deviceBattery",deviceBattery);
+                        rainGaugedetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         rainGaugedetails.put("deviceUID",deviceUID);
                         rainGaugedetails.put("deviceVersion",deviceVersion);
                         rainGaugedetails.put("rainDailyMM",rainDailyMM);
@@ -3957,7 +3970,7 @@ public class API
                 JSONArray weatherStnData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,altitude, deviceBattery,deviceStatusDate from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,altitude, deviceBattery,deviceStatusDate from device where deviceID=?";
 
                 //System.out.println(sql);
                 PreparedStatement ps58 = dbcon.prepareStatement(sql);
@@ -3990,6 +4003,7 @@ public class API
                         weatherStndetails.put("deviceName", deviceName);
                         weatherStndetails.put("deviceMode",deviceMode);
                         weatherStndetails.put("deviceBattery",deviceBattery);
+                        weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
                         weatherStndetails.put("temperature",temperature);
@@ -4038,7 +4052,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,temperature,pressure,humidity,altitude,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceStatusDate,deviceComm,deviceBattery,deviceUID,deviceVersion from device where deviceType = 'WSTN'";
+                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,temperature,pressure,humidity,altitude,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion from device where deviceType = 'WSTN'";
 		sql+= " and deviceStatus = ?";
                 PreparedStatement ps59 = dbcon.prepareStatement(sql);
                 stmt = ps59;
@@ -4073,6 +4087,7 @@ public class API
                         weatherStndetails.put("deviceName", deviceName);
                         weatherStndetails.put("deviceMode",deviceMode);
                         weatherStndetails.put("deviceBattery",deviceBattery);
+                        weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
                         weatherStndetails.put("temperature",temperature);
@@ -4119,7 +4134,7 @@ public class API
                 JSONArray weatherStnData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,windSpeed,direction, rainInchesPerHour,rainTotalInches, deviceBattery,deviceStatusDate from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,windSpeed,direction, rainInchesPerHour,rainTotalInches, deviceBattery,deviceStatusDate from device where deviceID=?";
 
                 //System.out.println(sql);
                 PreparedStatement ps60 = dbcon.prepareStatement(sql);
@@ -4163,6 +4178,7 @@ public class API
                         weatherStndetails.put("deviceName", deviceName);
                         weatherStndetails.put("deviceMode",deviceMode);
                         weatherStndetails.put("deviceBattery",deviceBattery);
+                        weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
                         weatherStndetails.put("temperature",temperature);
@@ -4210,7 +4226,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,windSpeed,direction, rainInchesPerHour,rainTotalInches,pressure, deviceBattery, deviceStatusDate from device where deviceType = 'WSTN'";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,windSpeed,direction, rainInchesPerHour,rainTotalInches,pressure, deviceBattery, deviceStatusDate from device where deviceType = 'WSTN'";
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
                 {
@@ -4249,6 +4265,7 @@ public class API
                         weatherStndetails.put("deviceName", deviceName);
                         weatherStndetails.put("deviceMode",deviceMode);
                         weatherStndetails.put("deviceBattery",deviceBattery);
+                        weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
                         weatherStndetails.put("temperature",temperature);
@@ -4653,7 +4670,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus,deviceComm,deviceBattery,deviceVersion,deviceUID from device where deviceType = 'Fence'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID from device where deviceType = 'Fence'";
 		sql+= " and deviceStatus = ?";
                 PreparedStatement ps64 = dbcon.prepareStatement(sql);
                 stmt = ps64;
@@ -4707,6 +4724,7 @@ public class API
                         fencedetails.put("deviceLONG",deviceLONG);
                         fencedetails.put("deviceComm",deviceComm);
                         fencedetails.put("deviceBattery",deviceBattery);
+                        fencedetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         fencedetails.put("deviceVersion",deviceVersion);
                         fencedetails.put("deviceUID",deviceUID);
 
@@ -4742,7 +4760,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus,deviceComm,deviceBattery,deviceVersion,deviceUID from device where deviceType = 'Fence'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, fenceOffValue, fenceLowValue, fenceOnValue, fenceValue,fenceVoltage, fenceMultiplier,deviceStatusDate, fenceStatus,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID from device where deviceType = 'Fence'";
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
                 {
@@ -4793,6 +4811,7 @@ public class API
                         fencedetails.put("deviceLONG",deviceLONG);
                         fencedetails.put("deviceComm",deviceComm);
                         fencedetails.put("deviceBattery",deviceBattery);
+                        fencedetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         fencedetails.put("deviceVersion",deviceVersion);
                         fencedetails.put("deviceUID",deviceUID);
                         
@@ -4990,7 +5009,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,totalDepth,troughOverFlowHeight,troughFullHeight,troughEmptyHeight,troughStatus,troughValue,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID from device where deviceType = 'Trough'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,totalDepth,troughOverFlowHeight,troughFullHeight,troughEmptyHeight,troughStatus,troughValue,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID from device where deviceType = 'Trough'";
 		sql+= " and deviceStatus = ?";
                // System.out.println(sql);
                 PreparedStatement ps67 = dbcon.prepareStatement(sql);
@@ -5042,6 +5061,7 @@ public class API
                         troughdetails.put("deviceLONG",deviceLONG);
                         troughdetails.put("deviceComm",deviceComm);
                         troughdetails.put("deviceBattery",deviceBattery);
+                        troughdetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         troughdetails.put("deviceVersion",deviceVersion);
                         troughdetails.put("deviceUID",deviceUID);
 
@@ -5078,7 +5098,7 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,totalDepth,troughOverFlowHeight,troughFullHeight,troughEmptyHeight,troughStatus,troughValue,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID from device where deviceType = 'Trough'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,totalDepth,troughOverFlowHeight,troughFullHeight,troughEmptyHeight,troughStatus,troughValue,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID from device where deviceType = 'Trough'";
                // System.out.println(sql);
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
@@ -5127,6 +5147,7 @@ public class API
                         troughdetails.put("deviceLONG",deviceLONG);
                         troughdetails.put("deviceComm",deviceComm);
                         troughdetails.put("deviceBattery",deviceBattery);
+                        troughdetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         troughdetails.put("deviceVersion",deviceVersion);
                         troughdetails.put("deviceUID",deviceUID);
                         
@@ -5161,7 +5182,7 @@ public class API
 		String state = obj.getString("state");
                 stmt = dbcon.createStatement();
                 String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceType = 'Bore'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceType = 'Bore'";
                	sql+= " and deviceStatus = ?"; 
 		PreparedStatement ps68 = dbcon.prepareStatement(sql);
 		stmt = ps68;
@@ -5213,6 +5234,7 @@ public class API
                         boredetails.put("deviceLONG",deviceLONG);
                         boredetails.put("deviceComm",deviceComm);
                         boredetails.put("deviceBattery",deviceBattery);
+                        boredetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         boredetails.put("deviceVersion",deviceVersion);
                         boredetails.put("deviceUID",deviceUID);
                         boredetails.put("boreOnPulseDuration",boreOnPulseDuration);
@@ -5254,7 +5276,7 @@ public class API
                 JSONArray boreData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceType = 'Bore'";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceType = 'Bore'";
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
                 {
@@ -5303,6 +5325,7 @@ public class API
                         boredetails.put("deviceLONG",deviceLONG);
                         boredetails.put("deviceComm",deviceComm);
                         boredetails.put("deviceBattery",deviceBattery);
+                        boredetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         boredetails.put("deviceVersion",deviceVersion);
                         boredetails.put("deviceUID",deviceUID);
                         boredetails.put("boreOnPulseDuration",boreOnPulseDuration);
@@ -5344,7 +5367,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceName, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, boreStatus, boreCurrent,boreFlowRate,boreVolume, boreState,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID,flowLPerPulse,flowLPerScan,flowPulsesPerScan, flowTimeStamp,flowAccumFreq,boreOnPulseDuration from device where deviceID=?";
                 PreparedStatement ps69 = dbcon.prepareStatement(sql);
                 stmt = ps69;
                 ps69.setString(1, String.valueOf((Object) deviceID));
@@ -5396,6 +5419,7 @@ public class API
                         boredetails.put("deviceLONG",deviceLONG);
                         boredetails.put("deviceComm",deviceComm);
                         boredetails.put("deviceBattery",deviceBattery);
+                        boredetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         boredetails.put("deviceVersion",deviceVersion);
                         boredetails.put("deviceUID",deviceUID);
                         boredetails.put("boreOnPulseDuration",boreOnPulseDuration);
@@ -5858,7 +5882,7 @@ public class API
 		System.out.println(req);
                 stmt = dbcon.createStatement();
                 String sql;
-                sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume, deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,deviceStatus,deviceSensorGap from device where deviceType = 'Tank'";
+                sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID,deviceStatus,deviceSensorGap from device where deviceType = 'Tank'";
 		sql+= " and deviceStatus = ?";
 		System.out.println(sql);
                 PreparedStatement ps73 = dbcon.prepareStatement(sql);
@@ -5908,6 +5932,7 @@ public class API
                         tankdetails.put("deviceLONG",deviceLONG);
                         tankdetails.put("deviceComm",deviceComm);
                         tankdetails.put("deviceBattery",deviceBattery);
+                        tankdetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         tankdetails.put("deviceVersion",deviceVersion);
                         tankdetails.put("deviceUID",deviceUID);
                         tankdetails.put("deviceStatus",deviceStatus);
@@ -5945,7 +5970,7 @@ public class API
                 JSONArray tankData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-           	sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume, deviceStatusDate,deviceComm,deviceBattery,deviceVersion,deviceUID,deviceStatus,deviceSensorGap from device where deviceType = 'Tank'";
+           	sql = "SELECT deviceID,deviceName, deviceLevel, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceIP,loraID,deviceLAT,deviceLONG, availDepth,availVolume,reserveDepth,reserveVolume,totalDepth, totalVolume, deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceVersion,deviceUID,deviceStatus,deviceSensorGap from device where deviceType = 'Tank'";
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
                 {
@@ -5991,6 +6016,7 @@ public class API
                         tankdetails.put("deviceLONG",deviceLONG);
                         tankdetails.put("deviceComm",deviceComm);
                         tankdetails.put("deviceBattery",deviceBattery);
+                        tankdetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         tankdetails.put("deviceVersion",deviceVersion);
                         tankdetails.put("deviceUID",deviceUID);
                         tankdetails.put("deviceStatus",deviceStatus);
