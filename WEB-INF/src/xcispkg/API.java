@@ -5473,7 +5473,7 @@ public class API
                         sql += " DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(deviceStatusDate) / 600) * 600), '%H:%i:%s') AS timeStamp,";
                         sql += " ROUND(AVG(boreCurrent), 2) AS avg_boreCurrent,";
                         sql += " CASE";
-                        sql += " WHEN AVG(boreCurrent) > 0 THEN 'RUNNING'";
+                        sql += " WHEN SUM(boreState = 'RUNNING') > 0 THEN 'RUNNING'"; // the state the bore reported; idle power is not 0 W
                         sql += " ELSE 'STOPPED'";
                         sql += " END AS boreState";
                         sql += " FROM XCIS_CENTRAL.bore_history";
@@ -5489,7 +5489,7 @@ public class API
                         sql += " DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(deviceStatusDate) / 600) * 600), '%H:%i:%s') AS timeStamp,";
                         sql += " ROUND(AVG(boreCurrent), 2) AS avg_boreCurrent,";
                         sql += " CASE";
-                        sql += " WHEN AVG(boreCurrent) > 0 THEN 'RUNNING'";
+                        sql += " WHEN SUM(boreState = 'RUNNING') > 0 THEN 'RUNNING'"; // the state the bore reported; idle power is not 0 W
                         sql += " ELSE 'STOPPED'";
                         sql += " END AS boreState";
                         sql += " FROM XCIS_CENTRAL.bore_history";
