@@ -1772,6 +1772,11 @@ public class API
         {
                 return solarVoltage == null ? "" : solarVoltage;
         }
+        /** A weather reading for the app: "" when there is none (NULL = the sensor gave no reading, not 0). */
+        private static String noDataText(String value)
+        {
+                return value == null ? "" : value;
+        }
         private boolean hasLoraID(String deviceID) throws SQLException
         {
                 try (PreparedStatement ps = dbcon.prepareStatement("select loraID from device where deviceID=?"))
@@ -4006,10 +4011,10 @@ public class API
                         weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
-                        weatherStndetails.put("temperature",temperature);
-                        weatherStndetails.put("humidity",humidity);
-                        weatherStndetails.put("altitude",altitude);
-                        weatherStndetails.put("pressure",pressure);
+                        weatherStndetails.put("temperature",noDataText(temperature));
+                        weatherStndetails.put("humidity",noDataText(humidity));
+                        weatherStndetails.put("altitude",noDataText(altitude));
+                        weatherStndetails.put("pressure",noDataText(pressure));
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
                         weatherStndetails.put("deviceType",deviceType);
                         weatherStndetails.put("deviceIP",deviceIP);
@@ -4090,11 +4095,11 @@ public class API
                         weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
-                        weatherStndetails.put("temperature",temperature);
-                        weatherStndetails.put("humidity",humidity);
-                        weatherStndetails.put("altitude",altitude);
+                        weatherStndetails.put("temperature",noDataText(temperature));
+                        weatherStndetails.put("humidity",noDataText(humidity));
+                        weatherStndetails.put("altitude",noDataText(altitude));
                       
-                        weatherStndetails.put("pressure",pressure);
+                        weatherStndetails.put("pressure",noDataText(pressure));
 
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
                         weatherStndetails.put("deviceType",deviceType);
@@ -4181,11 +4186,11 @@ public class API
                         weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
-                        weatherStndetails.put("temperature",temperature);
-                        weatherStndetails.put("humidity",humidity);
+                        weatherStndetails.put("temperature",noDataText(temperature));
+                        weatherStndetails.put("humidity",noDataText(humidity));
                         weatherStndetails.put("windSpeed",windSpeed);
                         weatherStndetails.put("direction",getCompassPoint(direction));
-                        weatherStndetails.put("pressure",pressure);
+                        weatherStndetails.put("pressure",noDataText(pressure));
                         weatherStndetails.put("rainMMPerHour",rainMMPerHour_string);
                         weatherStndetails.put("rainTotalMM",rainTotalMM_string);
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
@@ -4268,11 +4273,11 @@ public class API
                         weatherStndetails.put("solarVoltage",solarText(rs.getString("solarVoltage")));
                         weatherStndetails.put("deviceVersion",deviceVersion);
                         weatherStndetails.put("deviceUID",deviceUID);
-                        weatherStndetails.put("temperature",temperature);
-                        weatherStndetails.put("humidity",humidity);
+                        weatherStndetails.put("temperature",noDataText(temperature));
+                        weatherStndetails.put("humidity",noDataText(humidity));
                         weatherStndetails.put("windSpeed",windSpeed);
                         weatherStndetails.put("direction",getCompassPoint(direction));
-                        weatherStndetails.put("pressure",pressure);
+                        weatherStndetails.put("pressure",noDataText(pressure));
                         weatherStndetails.put("rainMMPerHour",rainMMPerHour_string);
                         weatherStndetails.put("rainTotalMM",rainTotalMM_string);
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
@@ -4368,9 +4373,9 @@ public class API
                         String hour = rs.getString("hour_bucket");
                         JSONObject weatherStnHistory = new JSONObject();
 
-                        weatherStnHistory.put("temperature",temperature);
-                        weatherStnHistory.put("humidity",humidity);
-                        weatherStnHistory.put("pressure",pressure);
+                        weatherStnHistory.put("temperature",noDataText(temperature));
+                        weatherStnHistory.put("humidity",noDataText(humidity));
+                        weatherStnHistory.put("pressure",noDataText(pressure));
                         weatherStnHistory.put("hour",hour);
                         if (isRange)
                         {
@@ -4465,15 +4470,15 @@ public class API
                                 {
                                         JSONObject day = new JSONObject();
                                         day.put("date", rs.getString("d"));
-                                        day.put("temperature", rs.getString("avg_temperature"));
-                                        day.put("temperatureMin", rs.getString("min_temperature"));
-                                        day.put("temperatureMax", rs.getString("max_temperature"));
-                                        day.put("humidity", rs.getString("avg_humidity"));
-                                        day.put("humidityMin", rs.getString("min_humidity"));
-                                        day.put("humidityMax", rs.getString("max_humidity"));
-                                        day.put("pressure", rs.getString("avg_pressure"));
-                                        day.put("pressureMin", rs.getString("min_pressure"));
-                                        day.put("pressureMax", rs.getString("max_pressure"));
+                                        day.put("temperature", noDataText(rs.getString("avg_temperature")));
+                                        day.put("temperatureMin", noDataText(rs.getString("min_temperature")));
+                                        day.put("temperatureMax", noDataText(rs.getString("max_temperature")));
+                                        day.put("humidity", noDataText(rs.getString("avg_humidity")));
+                                        day.put("humidityMin", noDataText(rs.getString("min_humidity")));
+                                        day.put("humidityMax", noDataText(rs.getString("max_humidity")));
+                                        day.put("pressure", noDataText(rs.getString("avg_pressure")));
+                                        day.put("pressureMin", noDataText(rs.getString("min_pressure")));
+                                        day.put("pressureMax", noDataText(rs.getString("max_pressure")));
                                         day.put("readings", rs.getInt("readings"));
                                         days.add(day);
                                 }
