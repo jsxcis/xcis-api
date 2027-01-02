@@ -5731,6 +5731,37 @@ public class API
                 }
         
         }
+        // This gateway's LoRa (mesh) address, sysconfig.gatewayLoraID: NULL means the original 148.
+        // xmesh uses it as its radio address and sends it when adopting; an adopted node keeps it and
+        // ignores any other address, so changing it cuts off every adopted node (they must be defaulted
+        // and adopted again). xmesh restarts by itself within a cycle to use a new value.
+        static final int LEGACY_GATEWAY_LORAID = 148;
+        static boolean validGatewayLoraID(int id)
+        {
+                return id == LEGACY_GATEWAY_LORAID || (id >= 201 && id <= 253);
+        }
+        private int gatewayLoraID() throws SQLException
+        {
+                try (Statement st = dbcon.createStatement();
+                     ResultSet rs = st.executeQuery("SELECT gatewayLoraID FROM sysconfig LIMIT 1"))
+                {
+                        if (rs.next())
+                        {
+                                int id = rs.getInt(1);
+                                if (!rs.wasNull() && validGatewayLoraID(id)) return id;
+                        }
+                }
+                return LEGACY_GATEWAY_LORAID;
+        }
+        /** Nodes that have been given a loraID (adopted), which a gateway address change cuts off. */
+        private int adoptedNodeCount() throws SQLException
+        {
+                try (Statement st = dbcon.createStatement();
+                     ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM device WHERE loraID IS NOT NULL AND loraID <> '' AND loraID <> '0'"))
+                {
+                        return rs.next() ? rs.getInt(1) : 0;
+                }
+        }
 	public Boolean getSysConfigSettingsJSON(PrintWriter out, String req)
         {
                 try
@@ -5773,6 +5804,8 @@ public class API
                         sysConfigdetails.put("systemMode",systemMode);
                         sysConfigdetails.put("lastHeardTime",lastHeardTime);
                         sysConfigdetails.put("propertyAltitude",SeaLevel.json(SeaLevel.column(rs, "propertyAltitude")));
+                        sysConfigdetails.put("gatewayLoraID",gatewayLoraID());
+                        sysConfigdetails.put("adoptedNodes",adoptedNodeCount());
 
                         sysConfigData.put(sysConfigdetails);
                 }
@@ -5836,11 +5869,54 @@ public class API
                                         return true;
                                 }
                         }
+                        // Gateway LoRa address: only changed when sent and different. With adopted nodes
+                        // the app must have shown the warning and sent confirmGatewayChange=true.
+                        int currentGatewayLoraID = gatewayLoraID();
+                        Integer newGatewayLoraID = null;
+                        String gwText = obj.has("gatewayLoraID") ? obj.optString("gatewayLoraID", "").trim() : "";
+                        if (!gwText.isEmpty() && !gwText.equalsIgnoreCase("null"))
+                        {
+                                String refusal = null;
+                                int gw = -1;
+                                try { gw = Integer.parseInt(gwText); } catch (NumberFormatException e) { refusal = "badGatewayLoraID"; }
+                                if (refusal == null && !validGatewayLoraID(gw)) refusal = "badGatewayLoraID";
+                                if (refusal == null && gw != currentGatewayLoraID)
+                                {
+                                        int adopted = adoptedNodeCount();
+                                        if (adopted > 0 && !obj.optBoolean("confirmGatewayChange", false))
+                                                refusal = "confirmGatewayChange";
+                                        if (refusal == null)
+                                        {
+                                                try (PreparedStatement inUse = dbcon.prepareStatement(
+                                                        "SELECT COUNT(*) FROM device WHERE CAST(loraID AS UNSIGNED) = ?"))
+                                                {
+                                                        inUse.setInt(1, gw);
+                                                        try (ResultSet r = inUse.executeQuery())
+                                                        {
+                                                                if (r.next() && r.getInt(1) > 0) refusal = "gatewayLoraIDInUse";
+                                                        }
+                                                }
+                                        }
+                                        if (refusal == null) newGatewayLoraID = gw;
+                                }
+                                if (refusal != null)
+                                {
+                                        JSONObject refused = new JSONObject();
+                                        refused.put("responseStatus", refusal);
+                                        refused.put("gatewayLoraID", currentGatewayLoraID);
+                                        refused.put("adoptedNodes", adoptedNodeCount());
+                                        JSONObject config = new JSONObject();
+                                        config.put("sysConfigData", new JSONArray().put(refused));
+                                        out.print(config.toString());
+                                        return true;
+                                }
+                        }
 			
                         PreparedStatement psSys = dbcon.prepareStatement(
                                 "update sysconfig set propertyName=?,propertyTown=?,propertyOwner=?,softwareVersion=?, networkAddress=?,routerAddress=?"
                                 + ",propertyLAT=?,propertyLONG=?,networkAddressWifi=?,wiredIP=?,systemMode=?,lastHeardTime=?"
-                                + (altitudeSent ? ",propertyAltitude=?" : ""));
+                                + (altitudeSent ? ",propertyAltitude=?" : "")
+                                + (newGatewayLoraID != null ? ",gatewayLoraID=?" : ""));
                         stmt = psSys;
                         String[] sysValues = { propertyName, propertyTown, propertyOwner, softwareVersion, networkAddress, routerAddress,
                                 propertyLAT, propertyLONG, networkAddressWifi, wiredIP, systemMode, lastHeardTime };
@@ -5852,6 +5928,13 @@ public class API
                         {
                                 if (propertyAltitude == null) psSys.setNull(sysValues.length + 1, java.sql.Types.INTEGER);
                                 else psSys.setInt(sysValues.length + 1, propertyAltitude);
+                        }
+                        if (newGatewayLoraID != null)
+                        {
+                                // 148 is stored as NULL, the same as a gateway that never had one set.
+                                int pos = sysValues.length + (altitudeSent ? 2 : 1);
+                                if (newGatewayLoraID == LEGACY_GATEWAY_LORAID) psSys.setNull(pos, java.sql.Types.INTEGER);
+                                else psSys.setInt(pos, newGatewayLoraID);
                         }
                         int result = -1;
                         result = psSys.executeUpdate();
@@ -5871,6 +5954,13 @@ public class API
                         sysConfigdetails.put("systemMode",systemMode);
                         sysConfigdetails.put("lastHeardTime",lastHeardTime);
                         if (altitudeSent) sysConfigdetails.put("propertyAltitude",SeaLevel.json(propertyAltitude));
+                        sysConfigdetails.put("gatewayLoraID", newGatewayLoraID != null ? newGatewayLoraID : currentGatewayLoraID);
+                        if (newGatewayLoraID != null)
+                        {
+                                System.out.println("Gateway LoRa address changed from " + currentGatewayLoraID + " to " + newGatewayLoraID
+                                        + "; xmesh restarts to use it");
+                        }
+                        sysConfigdetails.put("responseStatus","success");
 
                         sysConfigData.put(sysConfigdetails);
 
