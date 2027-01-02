@@ -177,6 +177,13 @@ public final class NotificationMetrics
 	private static final Reader DELTA_T = rs -> deltaT(parse(rs.getString("temperature")),
 		parse(rs.getString("humidity")), parse(rs.getString("pressure")));
 
+	private static final Reader SEA_LEVEL_PRESSURE = rs -> {
+		Double measured = parse(rs.getString("pressure"));
+		Integer altitude = SeaLevel.altitudeUsed(SeaLevel.column(rs, "deviceAltitude"), SeaLevel.column(rs, "propertyAltitude"));
+		Double seaLevel = SeaLevel.pressure(measured, altitude);
+		return seaLevel != null ? seaLevel : measured;
+	};
+
 	private static final List<Metric> METRICS = Collections.unmodifiableList(Arrays.asList(
 		new Metric("Tank", "tank", "level", "deviceLevel", "level", "%", 0, 100),
 		new Metric("WSTN", "weather station", "temperature", "temperature", "temperature", DEG_C, -30, 60),
@@ -186,7 +193,11 @@ public final class NotificationMetrics
 		new Metric("WSTN", "weather station", "spraying", "temperature, humidity, pressure", "spraying conditions",
 			DEG_C, -30, 30, new Band("Delta-T", 2, 8, "ideal", DELTA_T)),
 		new Metric("WSTN", "weather station", "humidity", "humidity", "humidity", "%", 0, 100),
-		new Metric("WSTN", "weather station", "pressure", "pressure", "pressure", "hPa", 870, 1090),
+		// Pressure as the app shows it: at sea level when the station or farm has an altitude set,
+		// otherwise as measured. (Delta-T above always uses the measured pressure.)
+		new Metric("WSTN", "weather station", "pressure",
+			"pressure, deviceAltitude, (SELECT s.propertyAltitude FROM sysconfig s LIMIT 1) AS propertyAltitude",
+			"pressure", "hPa", 870, 1090, SEA_LEVEL_PRESSURE),
 		new Metric("WindSensor", "wind sensor", "windSpeed", "windSpeed", "wind speed", "kts", 0, 150),
 		// No wind gust: windGust is the all-time record gust, so it only ever rises and a rule on it would never re-arm.
 		new Metric("RainGauge", "rain gauge", "rainToday", "rainDailyMM", "rain today", "mm", 0, 1000)

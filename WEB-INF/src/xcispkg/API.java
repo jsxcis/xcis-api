@@ -3921,11 +3921,32 @@ public class API
                         String loraID = obj.optString("loraID", ""); // only echoed back: a save never changes loraID, adopting sets it
                         String deviceLAT = obj.getString("deviceLAT");
                         String deviceLONG = obj.getString("deviceLONG");
-                      
-                        stmt = dbcon.createStatement(); 
+                        // Site altitude (metres, blank = use the farm's). Older app builds don't
+                        // send it, and then it is left as it is.
+                        boolean altitudeSent = obj.has("deviceAltitude");
+                        Integer deviceAltitude = null;
+                        if (altitudeSent)
+                        {
+                                try
+                                {
+                                        deviceAltitude = SeaLevel.parseAltitude(obj.optString("deviceAltitude", ""));
+                                }
+                                catch (IllegalArgumentException bad)
+                                {
+                                        JSONObject refused = new JSONObject();
+                                        refused.put("deviceID", deviceID);
+                                        refused.put("responseStatus", "badAltitude");
+                                        JSONObject weatherStns = new JSONObject();
+                                        weatherStns.put("weatherStnData", new JSONArray().put(refused));
+                                        out.print(weatherStns.toString());
+                                        return true;
+                                }
+                        }
+
+                        stmt = dbcon.createStatement();
                         String sql;
                         sql = "update device set deviceName=?,deviceStatus=?,deviceIP=?,";
-                        sql += " deviceLAT=?,deviceLONG=?  where deviceID=?";
+                        sql += " deviceLAT=?,deviceLONG=?" + (altitudeSent ? ",deviceAltitude=?" : "") + "  where deviceID=?";
                         //System.out.println(sql);
                         int result = -1;
                         PreparedStatement ps57 = dbcon.prepareStatement(sql);
@@ -3935,7 +3956,13 @@ public class API
                         ps57.setString(3, String.valueOf((Object) deviceIP));
                         ps57.setString(4, String.valueOf((Object) deviceLAT));
                         ps57.setString(5, String.valueOf((Object) deviceLONG));
-                        ps57.setString(6, String.valueOf((Object) deviceID));
+                        int next = 6;
+                        if (altitudeSent)
+                        {
+                                if (deviceAltitude == null) ps57.setNull(next++, java.sql.Types.INTEGER);
+                                else ps57.setInt(next++, deviceAltitude);
+                        }
+                        ps57.setString(next, String.valueOf((Object) deviceID));
                         result = ps57.executeUpdate();
                         // Should read back the update to confirm success
                         JSONObject weatherStndetails = new JSONObject();
@@ -3946,6 +3973,7 @@ public class API
                         weatherStndetails.put("loraID",loraID);
                         weatherStndetails.put("deviceLAT",deviceLAT);
                         weatherStndetails.put("deviceLONG",deviceLONG);
+                        if (altitudeSent) weatherStndetails.put("deviceAltitude",SeaLevel.json(deviceAltitude));
                         weatherStndetails.put("responseStatus","success");
                         weatherStnData.put(weatherStndetails);
 
@@ -3975,9 +4003,10 @@ public class API
                 JSONArray weatherStnData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,altitude, deviceBattery,deviceStatusDate from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,altitude,deviceAltitude, deviceBattery,deviceStatusDate from device where deviceID=?";
 
                 //System.out.println(sql);
+                Integer farmAltitude = SeaLevel.farmAltitude(dbcon);
                 PreparedStatement ps58 = dbcon.prepareStatement(sql);
                 stmt = ps58;
                 ps58.setString(1, String.valueOf((Object) deviceID));
@@ -4015,6 +4044,13 @@ public class API
                         weatherStndetails.put("humidity",noDataText(humidity));
                         weatherStndetails.put("altitude",noDataText(altitude));
                         weatherStndetails.put("pressure",noDataText(pressure));
+                        // Sea-level pressure from the station's altitude, or the farm's (see SeaLevel).
+                        Integer stationAltitude = SeaLevel.column(rs, "deviceAltitude");
+                        Integer altitudeUsed = SeaLevel.altitudeUsed(stationAltitude, farmAltitude);
+                        weatherStndetails.put("deviceAltitude",SeaLevel.json(stationAltitude));
+                        weatherStndetails.put("farmAltitude",SeaLevel.json(farmAltitude));
+                        weatherStndetails.put("altitudeUsed",SeaLevel.json(altitudeUsed));
+                        weatherStndetails.put("pressureSeaLevel",SeaLevel.text(pressure, altitudeUsed));
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
                         weatherStndetails.put("deviceType",deviceType);
                         weatherStndetails.put("deviceIP",deviceIP);
@@ -4057,8 +4093,9 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,temperature,pressure,humidity,altitude,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion from device where deviceType = 'WSTN'";
+                sql = "SELECT deviceID,deviceStatus, deviceName, deviceMode,temperature,pressure,humidity,altitude,deviceType,deviceIP,loraID,deviceLAT,deviceLONG,deviceStatusDate,deviceComm,deviceBattery,solarVoltage,deviceUID,deviceVersion,deviceAltitude from device where deviceType = 'WSTN'";
 		sql+= " and deviceStatus = ?";
+                Integer farmAltitude = SeaLevel.farmAltitude(dbcon);
                 PreparedStatement ps59 = dbcon.prepareStatement(sql);
                 stmt = ps59;
                 ps59.setString(1, String.valueOf((Object) state));
@@ -4100,6 +4137,13 @@ public class API
                         weatherStndetails.put("altitude",noDataText(altitude));
                       
                         weatherStndetails.put("pressure",noDataText(pressure));
+                        // Sea-level pressure from the station's altitude, or the farm's (see SeaLevel).
+                        Integer stationAltitude = SeaLevel.column(rs, "deviceAltitude");
+                        Integer altitudeUsed = SeaLevel.altitudeUsed(stationAltitude, farmAltitude);
+                        weatherStndetails.put("deviceAltitude",SeaLevel.json(stationAltitude));
+                        weatherStndetails.put("farmAltitude",SeaLevel.json(farmAltitude));
+                        weatherStndetails.put("altitudeUsed",SeaLevel.json(altitudeUsed));
+                        weatherStndetails.put("pressureSeaLevel",SeaLevel.text(pressure, altitudeUsed));
 
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
                         weatherStndetails.put("deviceType",deviceType);
@@ -4139,9 +4183,10 @@ public class API
                 JSONArray weatherStnData = new JSONArray();       
                 stmt = dbcon.createStatement();
         	String sql;
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,windSpeed,direction, rainInchesPerHour,rainTotalInches, deviceBattery,deviceStatusDate from device where deviceID=?";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,pressure,windSpeed,direction, rainInchesPerHour,rainTotalInches, deviceBattery,deviceStatusDate,deviceAltitude from device where deviceID=?";
 
                 //System.out.println(sql);
+                Integer farmAltitude = SeaLevel.farmAltitude(dbcon);
                 PreparedStatement ps60 = dbcon.prepareStatement(sql);
                 stmt = ps60;
                 ps60.setString(1, String.valueOf((Object) deviceID));
@@ -4191,6 +4236,13 @@ public class API
                         weatherStndetails.put("windSpeed",windSpeed);
                         weatherStndetails.put("direction",getCompassPoint(direction));
                         weatherStndetails.put("pressure",noDataText(pressure));
+                        // Sea-level pressure from the station's altitude, or the farm's (see SeaLevel).
+                        Integer stationAltitude = SeaLevel.column(rs, "deviceAltitude");
+                        Integer altitudeUsed = SeaLevel.altitudeUsed(stationAltitude, farmAltitude);
+                        weatherStndetails.put("deviceAltitude",SeaLevel.json(stationAltitude));
+                        weatherStndetails.put("farmAltitude",SeaLevel.json(farmAltitude));
+                        weatherStndetails.put("altitudeUsed",SeaLevel.json(altitudeUsed));
+                        weatherStndetails.put("pressureSeaLevel",SeaLevel.text(pressure, altitudeUsed));
                         weatherStndetails.put("rainMMPerHour",rainMMPerHour_string);
                         weatherStndetails.put("rainTotalMM",rainTotalMM_string);
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
@@ -4231,7 +4283,8 @@ public class API
                 stmt = dbcon.createStatement();
         	String sql;
                 
-                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,windSpeed,direction, rainInchesPerHour,rainTotalInches,pressure, deviceBattery, deviceStatusDate from device where deviceType = 'WSTN'";
+                sql = "SELECT deviceID,deviceStatus,deviceStatus,deviceName,deviceVersion,deviceBattery,solarVoltage,deviceUID, deviceMode,deviceType,deviceIP,loraID,deviceLAT,deviceLONG, temperature, humidity,windSpeed,direction, rainInchesPerHour,rainTotalInches,pressure, deviceBattery, deviceStatusDate,deviceAltitude from device where deviceType = 'WSTN'";
+                Integer farmAltitude = SeaLevel.farmAltitude(dbcon);
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
                 {
@@ -4278,6 +4331,13 @@ public class API
                         weatherStndetails.put("windSpeed",windSpeed);
                         weatherStndetails.put("direction",getCompassPoint(direction));
                         weatherStndetails.put("pressure",noDataText(pressure));
+                        // Sea-level pressure from the station's altitude, or the farm's (see SeaLevel).
+                        Integer stationAltitude = SeaLevel.column(rs, "deviceAltitude");
+                        Integer altitudeUsed = SeaLevel.altitudeUsed(stationAltitude, farmAltitude);
+                        weatherStndetails.put("deviceAltitude",SeaLevel.json(stationAltitude));
+                        weatherStndetails.put("farmAltitude",SeaLevel.json(farmAltitude));
+                        weatherStndetails.put("altitudeUsed",SeaLevel.json(altitudeUsed));
+                        weatherStndetails.put("pressureSeaLevel",SeaLevel.text(pressure, altitudeUsed));
                         weatherStndetails.put("rainMMPerHour",rainMMPerHour_string);
                         weatherStndetails.put("rainTotalMM",rainTotalMM_string);
                         weatherStndetails.put("deviceStatusDate",deviceStatusDate);
@@ -4350,6 +4410,8 @@ public class API
                 }
 
                 System.out.println(sql);
+                // Sea-level pressure uses the station's altitude as set now (or the farm's).
+                Integer altitudeUsed = SeaLevel.stationAltitude(dbcon, deviceID);
                 PreparedStatement ps61 = dbcon.prepareStatement(sql);
                 stmt = ps61;
                 if (isRange)
@@ -4376,6 +4438,7 @@ public class API
                         weatherStnHistory.put("temperature",noDataText(temperature));
                         weatherStnHistory.put("humidity",noDataText(humidity));
                         weatherStnHistory.put("pressure",noDataText(pressure));
+                        weatherStnHistory.put("pressureSeaLevel",SeaLevel.text(pressure, altitudeUsed));
                         weatherStnHistory.put("hour",hour);
                         if (isRange)
                         {
@@ -4463,6 +4526,8 @@ public class API
                 try (PreparedStatement ps = dbcon.prepareStatement(sql))
                 {
                         ps.setString(1, deviceID);
+                        // Sea-level pressure uses the station's altitude as set now (or the farm's).
+                        Integer altitudeUsed = SeaLevel.stationAltitude(dbcon, deviceID);
                         List<JSONObject> days = new ArrayList<>();
                         try (ResultSet rs = ps.executeQuery())
                         {
@@ -4479,6 +4544,9 @@ public class API
                                         day.put("pressure", noDataText(rs.getString("avg_pressure")));
                                         day.put("pressureMin", noDataText(rs.getString("min_pressure")));
                                         day.put("pressureMax", noDataText(rs.getString("max_pressure")));
+                                        day.put("pressureSeaLevel", SeaLevel.text(rs.getString("avg_pressure"), altitudeUsed));
+                                        day.put("pressureSeaLevelMin", SeaLevel.text(rs.getString("min_pressure"), altitudeUsed));
+                                        day.put("pressureSeaLevelMax", SeaLevel.text(rs.getString("max_pressure"), altitudeUsed));
                                         day.put("readings", rs.getInt("readings"));
                                         days.add(day);
                                 }
@@ -5671,7 +5739,7 @@ public class API
                 stmt = dbcon.createStatement();
                 String sql;
 
-                sql = "SELECT propertyName,propertyTown,propertyOwner,softwareVersion,networkAddress,routerAddress,propertyLAT,propertyLONG,networkAddressWifi,wiredIP,wifiIP,systemMode,lastHeardTime from sysconfig";
+                sql = "SELECT propertyName,propertyTown,propertyOwner,softwareVersion,networkAddress,routerAddress,propertyLAT,propertyLONG,networkAddressWifi,wiredIP,wifiIP,systemMode,lastHeardTime,propertyAltitude from sysconfig";
                	System.out.println(sql);
                 ResultSet rs = stmt.executeQuery(sql);
                 while(rs.next())
@@ -5704,6 +5772,7 @@ public class API
                         sysConfigdetails.put("wifiIP",wifiIP);
                         sysConfigdetails.put("systemMode",systemMode);
                         sysConfigdetails.put("lastHeardTime",lastHeardTime);
+                        sysConfigdetails.put("propertyAltitude",SeaLevel.json(SeaLevel.column(rs, "propertyAltitude")));
 
                         sysConfigData.put(sysConfigdetails);
                 }
@@ -5747,16 +5816,42 @@ public class API
                         String wifiIP = obj.getString("wifiIP");
                         String systemMode = obj.getString("systemMode");
                         String lastHeardTime = obj.getString("lastHeardTime");
+                        // Farm altitude (metres, blank = not set). Older app builds don't send it,
+                        // and then it is left as it is.
+                        boolean altitudeSent = obj.has("propertyAltitude");
+                        Integer propertyAltitude = null;
+                        if (altitudeSent)
+                        {
+                                try
+                                {
+                                        propertyAltitude = SeaLevel.parseAltitude(obj.optString("propertyAltitude", ""));
+                                }
+                                catch (IllegalArgumentException bad)
+                                {
+                                        JSONObject refused = new JSONObject();
+                                        refused.put("responseStatus", "badAltitude");
+                                        JSONObject config = new JSONObject();
+                                        config.put("sysConfigData", new JSONArray().put(refused));
+                                        out.print(config.toString());
+                                        return true;
+                                }
+                        }
 			
                         PreparedStatement psSys = dbcon.prepareStatement(
                                 "update sysconfig set propertyName=?,propertyTown=?,propertyOwner=?,softwareVersion=?, networkAddress=?,routerAddress=?"
-                                + ",propertyLAT=?,propertyLONG=?,networkAddressWifi=?,wiredIP=?,systemMode=?,lastHeardTime=?");
+                                + ",propertyLAT=?,propertyLONG=?,networkAddressWifi=?,wiredIP=?,systemMode=?,lastHeardTime=?"
+                                + (altitudeSent ? ",propertyAltitude=?" : ""));
                         stmt = psSys;
                         String[] sysValues = { propertyName, propertyTown, propertyOwner, softwareVersion, networkAddress, routerAddress,
                                 propertyLAT, propertyLONG, networkAddressWifi, wiredIP, systemMode, lastHeardTime };
                         for (int i = 0; i < sysValues.length; i++)
                         {
                                 psSys.setString(i + 1, String.valueOf((Object) sysValues[i]));
+                        }
+                        if (altitudeSent)
+                        {
+                                if (propertyAltitude == null) psSys.setNull(sysValues.length + 1, java.sql.Types.INTEGER);
+                                else psSys.setInt(sysValues.length + 1, propertyAltitude);
                         }
                         int result = -1;
                         result = psSys.executeUpdate();
@@ -5775,6 +5870,7 @@ public class API
                         sysConfigdetails.put("wifiIP",wifiIP);
                         sysConfigdetails.put("systemMode",systemMode);
                         sysConfigdetails.put("lastHeardTime",lastHeardTime);
+                        if (altitudeSent) sysConfigdetails.put("propertyAltitude",SeaLevel.json(propertyAltitude));
 
                         sysConfigData.put(sysConfigdetails);
 
