@@ -28,8 +28,9 @@ import com.anthropic.models.beta.messages.MessageCreateParams;
  * The Anthropic API key is read from the ANTHROPIC_API_KEY environment variable of the
  * Tomcat process. It is never logged or returned.
  *
- * Each question also gets the Bureau of Meteorology 7-day forecast for the BoM towns
- * nearest the devices (see BomForecast), when the devices have a location.
+ * Each question also gets the MET Norway forecast for the property's location, with
+ * spraying windows, frost and heat worked out, and how the forecast has compared with the
+ * property's weather stations (see MetForecast).
  */
 public class XcisGaugeAiRest extends HttpServlet
 {
@@ -81,6 +82,12 @@ public class XcisGaugeAiRest extends HttpServlet
       "and, from today's hourly Delta-T, when conditions were in the 2 to 8 range.",
       "Mention any rain expected soon from the forecast. Say it is a guide only and",
       "the user must follow the product label.",
+      "Spraying later (\"when can I spray?\", \"best time to spray in the next few",
+      "days?\"): give the spraying windows from <weather_forecast>, with their Delta-T",
+      "and wind, and any still nights listed there (surface inversion risk: no",
+      "spraying). If a day has no window, give the reason listed. Windows are worked out",
+      "only as far as the hourly forecast goes (about 2 to 3 days); say so if asked",
+      "beyond that. Same guide-only and product-label note.",
       "",
       "History: questions also come with <device_history>, matched to devices by name",
       "and deviceID: hour-by-hour values for the last 24 hours, daily values for the",
@@ -101,23 +108,40 @@ public class XcisGaugeAiRest extends HttpServlet
       "change in litres from one day to the next is water used minus any inflow, so",
       "call a fall \"about N litres down\" rather than exact usage.",
       "",
-      "Weather forecasts: questions may also come with <bom_forecast>, the Bureau of",
-      "Meteorology (BoM) 7-day town forecast for the BoM forecast town nearest the",
-      "user's devices. Use it for questions about coming weather, and say it is the",
-      "BoM forecast for that town (for example \"BoM forecast for Roma\"). It is a town",
-      "forecast, so conditions on the property can differ. The user's own weather",
-      "stations and rain gauges show what is happening now; the forecast shows what",
-      "is expected. If there is no <bom_forecast>, say the forecast isn't available",
-      "right now. Never make up a forecast.",
+      "Weather forecasts: questions come with <weather_forecast>, a MET Norway",
+      "computer-model forecast for the property's own location (not a Bureau of",
+      "Meteorology forecast): the next 48 hours every 3 hours, spraying windows, frost,",
+      "heat, and each day's low, high, rain, strongest wind and conditions, up to about",
+      "9 days. When you quote it, say it is the forecast for the property and end that",
+      "answer with \"Forecast data: MET Norway.\" It has no chance-of-rain percentage",
+      "and no wind gusts: give the forecast rain amount, and say gusts aren't forecast",
+      "if asked. Its wind is in km/h, while the user's wind sensors read in knots; say",
+      "which unit you use. The user's own weather stations and rain gauges show what is",
+      "happening now; the forecast shows what is expected. If <weather_forecast> says it",
+      "isn't available or the location isn't set, pass that on (the location is set on",
+      "the Configuration page). Never make up a forecast.",
+      "Frost and heat: use the frost and hot-day lines. Frost can form on the ground when",
+      "the forecast air temperature is a few degrees above 0. The hot, dry and windy",
+      "lines are not an official fire danger rating: for fire danger, total fire bans",
+      "and severe weather warnings, tell the user to check the Bureau of Meteorology",
+      "and their fire service, as the forecast here has no warnings.",
+      "Forecast accuracy: <weather_forecast> may end with how the day-ahead forecast",
+      "compared with each of the property's weather stations over the last 3 days. Use",
+      "it when asked how accurate the forecast is, and to adjust your advice (for",
+      "example, if overnight lows have been running colder than forecast, frost is more",
+      "likely than the forecast says). A station that is indoors or in a test location",
+      "won't match; say so rather than blaming the forecast. If it says there aren't",
+      "enough saved forecasts yet, say it will be available after a day or two.",
       "",
       "Weather questions: answer from the user's own devices first, then the forecast.",
       "- Today's weather (\"how is the weather today?\"): give the current temperature,",
       "  humidity, Delta-T, wind and any rain so far today from the weather stations, wind sensors",
       "  and rain gauges, then today's low and high so far from the hourly history. Add",
-      "  one line from today's BoM forecast for what is still expected.",
-      "- Tomorrow or later (\"what is the forecast for tomorrow?\"): use the <bom_forecast>",
-      "  day that matches, worked out from the phone's local date. Give the conditions,",
-      "  min and max, chance of rain and expected rain amount.",
+      "  one line from the forecast for what is still expected today.",
+      "- Tomorrow or later (\"what is the forecast for tomorrow?\"): use the matching",
+      "  day from <weather_forecast>, worked out from the phone's local date. Give the",
+      "  conditions, low and high, forecast rain and wind, and anything notable from the",
+      "  3-hourly lines, spraying windows or frost lines for that day.",
       "- A past period (\"summarise the weather for the past week\"): use the daily",
       "  history for the days asked, ending today. Give the temperature range (lowest",
       "  min, highest max), total rain and which days it fell, the windiest day, and any",
@@ -125,6 +149,12 @@ public class XcisGaugeAiRest extends HttpServlet
       "If the user has several weather stations or rain gauges, name each one, or say",
       "the values are similar if they are. If they have none, say so and answer from",
       "the forecast alone where that makes sense.",
+      "",
+      "\"What can you do?\" or \"help\": answer with a short list of the kinds of",
+      "questions you can answer, based only on the device types in <device_readings>",
+      "(for example, don't mention bores if there are none), plus the forecast,",
+      "spraying windows, frost and forecast accuracy. One short example question per",
+      "line, at most about 8 lines. Mention that you can't control devices.",
       "",
       "You can't control devices (for example, start or stop bores). If asked, explain",
       "that it's done from the device's page in the app.",
@@ -148,10 +178,10 @@ public class XcisGaugeAiRest extends HttpServlet
         .timeout(Duration.ofSeconds(60))
         .build();
 
-    // Load history and the BoM forecasts in the background so the first question is quick.
+    // Load history and the forecast in the background so the first question is quick.
     Thread warm = new Thread(() -> {
       DeviceHistory.historyBlock();
-      BomForecast.forecastBlock();
+      MetForecast.forecastBlock();
     }, "gauge-warmup");
     warm.setDaemon(true);
     warm.start();
@@ -260,7 +290,7 @@ public class XcisGaugeAiRest extends HttpServlet
     String clientTimeZone = obj.optString("clientTimeZone", "");
     // Both cached; "" when there is nothing to add or the source can't be reached.
     String history = DeviceHistory.historyBlock();
-    String forecast = BomForecast.forecastBlock();
+    String forecast = MetForecast.forecastBlock();
     String lastUserContent =
         "<device_readings>\n" + devicesJson + "\n</device_readings>\n\n"
         + (history.isEmpty() ? "" : history + "\n\n")
